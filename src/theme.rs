@@ -8,9 +8,22 @@ pub const BAD: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
 pub const URGENT: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
 pub const HIGH: Color32 = Color32::from_rgb(0xe0, 0x8a, 0x1e);
 
-pub const RADIUS: u8 = 10;
+/// One radius for cards and one for everything inside them (chips, buttons, inputs).
+pub const CARD_RADIUS: u8 = 10;
+pub const CONTROL_RADIUS: u8 = 6;
 pub const GAP: f32 = 8.0;
+/// Space between rows inside a message card, and between cards.
+pub const ROW_GAP: f32 = 3.0;
+pub const CARD_GAP: f32 = 6.0;
 pub const CARD_PAD: i8 = 12;
+/// Chips, buttons and inputs share this height.
+pub const CONTROL_HEIGHT: f32 = 28.0;
+pub const BUTTON_PAD: egui::Vec2 = egui::vec2(10.0, 4.0);
+pub const INPUT_MARGIN: Margin = Margin::symmetric(8, 4);
+pub const TITLE_SIZE: f32 = 15.0;
+pub const META_SIZE: f32 = 11.0;
+/// Width of the priority stripe on a card's left edge.
+pub const STRIPE_WIDTH: f32 = 3.0;
 pub const PUBLISH_TOPIC_WIDTH: f32 = 110.0;
 /// Room left for the send button next to the message field.
 pub const PUBLISH_BUTTON_WIDTH: f32 = 90.0;
@@ -26,10 +39,22 @@ pub fn card_fill(dark: bool) -> Color32 {
 
 pub fn muted(dark: bool) -> Color32 {
     if dark {
-        Color32::from_gray(150)
+        Color32::from_gray(160)
     } else {
-        Color32::from_gray(110)
+        Color32::from_gray(100)
     }
+}
+
+/// Card border: egui's default is nearly invisible on the dark card.
+pub fn card_stroke(dark: bool) -> Stroke {
+    Stroke::new(
+        1.0,
+        if dark {
+            Color32::from_gray(68)
+        } else {
+            Color32::from_gray(208)
+        },
+    )
 }
 
 fn visuals(dark: bool) -> Visuals {
@@ -57,7 +82,7 @@ fn visuals(dark: bool) -> Visuals {
     } else {
         ACCENT
     };
-    let r = CornerRadius::same(RADIUS / 2 + 2);
+    let r = CornerRadius::same(CONTROL_RADIUS);
     for w in [
         &mut v.widgets.noninteractive,
         &mut v.widgets.inactive,
@@ -77,9 +102,9 @@ pub fn apply(ctx: &egui::Context) {
     ctx.set_visuals_of(egui::Theme::Light, visuals(false));
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(GAP, GAP);
-        s.spacing.button_padding = egui::vec2(12.0, 6.0);
+        s.spacing.button_padding = BUTTON_PAD;
         s.spacing.window_margin = Margin::same(CARD_PAD);
-        s.spacing.interact_size.y = 28.0;
+        s.spacing.interact_size.y = CONTROL_HEIGHT;
     });
 }
 

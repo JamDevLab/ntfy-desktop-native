@@ -388,12 +388,12 @@ impl eframe::App for App {
                 ui.selectable_value(
                     &mut self.tab,
                     Tab::Messages,
-                    RichText::new(label).size(15.0),
+                    RichText::new(label).size(theme::TITLE_SIZE),
                 );
                 ui.selectable_value(
                     &mut self.tab,
                     Tab::Settings,
-                    RichText::new(t.settings).size(15.0),
+                    RichText::new(t.settings).size(theme::TITLE_SIZE),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let (color, text) = match self.overall_status() {
@@ -469,7 +469,7 @@ impl App {
             });
         });
         ui.add(
-            egui::TextEdit::singleline(&mut self.search)
+            input(&mut self.search)
                 .hint_text(t.search_hint)
                 .desired_width(f32::INFINITY),
         );
@@ -543,7 +543,11 @@ impl App {
                 (SettingsTab::Notifications, t.notifications),
                 (SettingsTab::General, t.tab_general),
             ] {
-                ui.selectable_value(&mut self.settings_tab, tab, RichText::new(label).size(15.0));
+                ui.selectable_value(
+                    &mut self.settings_tab,
+                    tab,
+                    RichText::new(label).size(theme::TITLE_SIZE),
+                );
             }
         });
         egui::ScrollArea::vertical()
@@ -563,27 +567,24 @@ impl App {
                         .enumerate()
                     {
                         let has_secret = d.has_secret.get(i).copied().unwrap_or(false);
-                        card(ui, dark, |ui| {
+                        card(ui, dark, None, |ui| {
                             ui.label(t.server_url);
-                            ui.add(
-                                egui::TextEdit::singleline(&mut server.url)
-                                    .desired_width(f32::INFINITY),
-                            );
+                            ui.add(input(&mut server.url).desired_width(f32::INFINITY));
                             ui.label(t.topics_hint);
                             ui.add(
-                                egui::TextEdit::singleline(topics)
+                                input(topics)
                                     .hint_text("alerts, backups")
                                     .desired_width(f32::INFINITY),
                             );
                             ui.label(t.username);
                             ui.add(
-                                egui::TextEdit::singleline(&mut server.username)
+                                input(&mut server.username)
                                     .hint_text(t.username_hint)
                                     .desired_width(f32::INFINITY),
                             );
                             ui.label(t.secret);
                             ui.add(
-                                egui::TextEdit::singleline(secret)
+                                input(secret)
                                     .password(true)
                                     .hint_text(if has_secret { t.secret_saved } else { "" })
                                     .desired_width(f32::INFINITY),
@@ -624,7 +625,7 @@ impl App {
                 SettingsTab::Notifications => {
                     let d = &mut self.draft;
                     ui.heading(t.notifications);
-                    card(ui, dark, |ui| {
+                    card(ui, dark, None, |ui| {
                         let n = &mut d.cfg.notify;
                         ui.checkbox(&mut n.dnd, t.dnd);
                         ui.horizontal(|ui| {
@@ -676,7 +677,7 @@ impl App {
 
                     ui.horizontal(|ui| {
                         ui.label(t.app_name);
-                        ui.text_edit_singleline(&mut d.cfg.app_name);
+                        ui.add(input(&mut d.cfg.app_name));
                     });
                     if d.cfg.app_name != self.app_name {
                         ui.label(
@@ -769,7 +770,7 @@ impl App {
                     }
                 });
             let edit = ui.add(
-                egui::TextEdit::singleline(&mut self.pub_text)
+                input(&mut self.pub_text)
                     .hint_text(t.message_hint)
                     .desired_width(ui.available_width() - theme::PUBLISH_BUTTON_WIDTH),
             );
@@ -878,17 +879,42 @@ fn time_edit(ui: &mut egui::Ui, minutes: &mut u16) {
     *minutes = h * 60 + m;
 }
 
-fn card(ui: &mut egui::Ui, dark: bool, add: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::new()
+/// Single-line text field at the shared control height.
+fn input(text: &mut String) -> egui::TextEdit<'_> {
+    egui::TextEdit::singleline(text)
+        .margin(theme::INPUT_MARGIN)
+        .min_size(egui::vec2(0.0, theme::CONTROL_HEIGHT))
+        .align(egui::Align2::LEFT_CENTER)
+}
+
+/// A framed card; `stripe` paints a thin accent bar on its left edge.
+fn card(
+    ui: &mut egui::Ui,
+    dark: bool,
+    stripe: Option<egui::Color32>,
+    add: impl FnOnce(&mut egui::Ui),
+) {
+    let frame = egui::Frame::new()
         .fill(theme::card_fill(dark))
-        .corner_radius(theme::RADIUS)
+        .corner_radius(theme::CARD_RADIUS)
         .inner_margin(theme::CARD_PAD)
-        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+        .stroke(theme::card_stroke(dark))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui);
         });
-    ui.add_space(theme::GAP / 2.0);
+    if let Some(color) = stripe {
+        // Inset by the corner radius so the bar sits on the straight part of the edge.
+        let r = frame.response.rect;
+        let inset = f32::from(theme::CARD_RADIUS);
+        let bar = egui::Rect::from_min_max(
+            egui::pos2(r.left(), r.top() + inset),
+            egui::pos2(r.left() + theme::STRIPE_WIDTH, r.bottom() - inset),
+        );
+        ui.painter()
+            .rect_filled(bar, theme::STRIPE_WIDTH / 2.0, color);
+    }
+    ui.add_space(theme::CARD_GAP);
 }
 
 /// Returns what the worker should do if the user clicked an `http` action or "show image".
@@ -902,7 +928,10 @@ fn message_card(
     let msg = &entry.msg;
     let mut fire = None;
     let (emojis, plain_tags) = split_tags(&msg.tags);
-    card(ui, dark, |ui| {
+    let muted = theme::muted(dark);
+    let stripe = theme::priority_color(msg.priority);
+    card(ui, dark, stripe, |ui| {
+        ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
         ui.horizontal(|ui| {
             let title = msg.title.as_deref().unwrap_or(&msg.topic);
             let head = if emojis.is_empty() {
@@ -910,12 +939,12 @@ fn message_card(
             } else {
                 format!("{emojis} {title}")
             };
-            ui.label(RichText::new(head).strong().size(15.0));
+            ui.label(RichText::new(head).strong().size(theme::TITLE_SIZE));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(format_time(msg.time))
-                        .small()
-                        .color(theme::muted(dark)),
+                        .size(theme::META_SIZE)
+                        .color(muted),
                 );
             });
         });
@@ -927,39 +956,67 @@ fn message_card(
             }
         }
         ui.horizontal_wrapped(|ui| {
-            let muted = theme::muted(dark);
             ui.label(
                 RichText::new(format!("#{}", msg.topic))
-                    .small()
+                    .size(theme::META_SIZE)
                     .color(muted),
             );
             if msg.priority != 3 {
                 let label = t.priorities[usize::from(msg.priority.clamp(1, 5) - 1)];
                 let color = theme::priority_color(msg.priority).unwrap_or(muted);
-                ui.label(RichText::new(label).small().strong().color(color));
+                ui.label(
+                    RichText::new(label)
+                        .size(theme::META_SIZE)
+                        .strong()
+                        .color(color),
+                );
             }
             for tag in plain_tags {
-                ui.label(RichText::new(tag).small().color(muted));
+                ui.label(RichText::new(tag).size(theme::META_SIZE).color(muted));
             }
         });
-        let links: Vec<(&str, &str)> = msg
-            .click
-            .iter()
-            .map(|u| ("↗", u.as_str()))
-            .chain(
-                msg.attachment
-                    .iter()
-                    .map(|a| (a.name.as_str(), a.url.as_str())),
-            )
-            .filter(|(_, url)| is_safe_link(url))
-            .collect();
-        if !links.is_empty() {
+        if let Some(url) = msg.click.as_deref().filter(|u| is_safe_link(u)) {
+            ui.hyperlink_to(format!("↗ {url}"), url).on_hover_text(url);
+        }
+        if let Some(a) = &msg.attachment {
             ui.horizontal_wrapped(|ui| {
-                for (label, url) in links {
-                    let text = if label == "↗" { url } else { label };
-                    ui.hyperlink_to(text, url).on_hover_text(url);
+                let label = match a.size {
+                    Some(size) => format!("📎 {} · {} KB", a.name, size.div_ceil(1024)),
+                    None => format!("📎 {}", a.name),
+                };
+                if is_safe_link(&a.url) {
+                    ui.hyperlink_to(label, &a.url).on_hover_text(&a.url);
+                } else {
+                    ui.label(label);
+                }
+                if a.is_previewable() && is_http_url(&a.url) {
+                    match previews.get(&a.url) {
+                        None => {
+                            if ui.button(t.show_image).clicked() {
+                                fire = Some(UiCommand::FetchImage {
+                                    server: entry.server.clone(),
+                                    url: a.url.clone(),
+                                });
+                            }
+                        }
+                        Some(Preview::Loading) => {
+                            ui.label(RichText::new(t.image_loading).color(muted));
+                        }
+                        Some(Preview::Failed(e)) => {
+                            ui.label(
+                                RichText::new(format!("{}: {e}", t.image_failed)).color(theme::BAD),
+                            );
+                        }
+                        Some(Preview::Ready(_)) => {}
+                    }
                 }
             });
+            if let Some(Preview::Ready(tex)) = previews.get(&a.url)
+                && a.is_previewable()
+                && is_http_url(&a.url)
+            {
+                ui.add(egui::Image::new(tex).max_width(ui.available_width()));
+            }
         }
         let buttons = msg.buttons();
         if !buttons.is_empty() {
@@ -973,44 +1030,6 @@ fn message_card(
                     }
                 }
             });
-        }
-        if let Some(a) = &msg.attachment
-            && a.is_previewable()
-            && is_http_url(&a.url)
-        {
-            match previews.get(&a.url) {
-                None => {
-                    if ui.button(t.show_image).clicked() {
-                        fire = Some(UiCommand::FetchImage {
-                            server: entry.server.clone(),
-                            url: a.url.clone(),
-                        });
-                    }
-                }
-                Some(Preview::Loading) => {
-                    ui.label(RichText::new(t.image_loading).color(theme::muted(dark)));
-                }
-                Some(Preview::Ready(tex)) => {
-                    ui.add(egui::Image::new(tex).max_width(ui.available_width()));
-                }
-                Some(Preview::Failed(e)) => {
-                    ui.label(RichText::new(format!("{}: {e}", t.image_failed)).color(theme::BAD));
-                }
-            }
-        }
-        if let Some(a) = &msg.attachment
-            && let Some(size) = a.size
-        {
-            ui.label(
-                RichText::new(format!(
-                    "{}: {} ({} KB)",
-                    t.attachment,
-                    a.name,
-                    size.div_ceil(1024)
-                ))
-                .small()
-                .color(theme::muted(dark)),
-            );
         }
     });
     fire
