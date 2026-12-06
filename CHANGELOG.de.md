@@ -8,6 +8,10 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Neu
 
-- Erste Version.
+- Tray-App mit nativen Benachrichtigungen unter Windows und Linux; Schließen lässt sie im Tray, `--minimized` startet versteckt.
+- Abos auf mehreren ntfy-Servern und Topics, mit Neuverbindung und Nachholen nach dem Standby.
+- Benachrichtigungsregeln: Mindest-Priorität, Bitte nicht stören (auch im Tray-Menü), Ruhezeiten.
+- Nachrichtenliste mit farbigen Emoji-Tags, Priorität, Links, Aktionen und Anhängen; Hell- und Dunkelmodus.
+- Oberfläche auf Deutsch und Englisch.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

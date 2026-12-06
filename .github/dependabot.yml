@@ -14,3 +14,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      # egui and epaint are direct dependencies only to enable features inside eframe;
+      # they must move together or color emoji silently break.
+      egui:
+        patterns: ["eframe", "egui", "epaint"]

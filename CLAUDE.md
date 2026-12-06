@@ -9,6 +9,7 @@ cargo test                                   # run before reporting anything as 
 cargo clippy --all-targets -- -D warnings    # CI fails on warnings
 cargo fmt
 cargo build --release
+cargo build --release --target x86_64-pc-windows-gnu   # Windows exe via mingw-w64, for manual tests
 ```
 
 ## Structure
@@ -17,13 +18,20 @@ cargo build --release
   - `ntfy.rs`: message model, `LineBuffer` (NDJSON stream parsing), `Backoff`.
   - `filter.rs`: whether a message shows a popup (priority, DND, muted topics, quiet hours).
   - `emoji.rs`: ntfy tags to emojis.
-- `src/main.rs`: GUI binary (eframe + tray-icon), network worker on its own tokio thread.
+  - `config.rs`: TOML settings (servers, topics, notification rules, language).
+- Binary (`src/main.rs` + modules), GUI and I/O:
+  - `app.rs`: eframe app (message list, settings); `App::logic` also runs while hidden.
+  - `worker.rs`: tokio thread, one task per server, toasts via notify-rust.
+  - `tray.rs`, `instance.rs` (single instance via localhost port 47913), `i18n.rs` (EN/DE texts).
+  - `theme.rs`: colors, spacing, radii and the emoji font; the only place for design values.
+- Dev screenshots without a screen grabber: `NTFY_SCREENSHOT=.tools/x.ppm [NTFY_THEME=light] XDG_CONFIG_HOME=.tools/xdg cargo run` (debug builds only); fake server: `python3 tools/fake_ntfy.py 18080`, convert with `python3 tools/ppm2png.py in.ppm out.png`.
 
 Threads: main thread owns eframe and the tray and never blocks on I/O. The worker talks to the UI only via channels (`UiCommand` to the worker, `WorkerEvent` to the UI followed by `ctx.request_repaint()`).
 
 ## Must not break
 
-- Config and message cache file names and formats in the user's config dir: changing them loses settings and history.
+- Config file `config.toml` in the OS config dir (`de.JamDevLab.ntfy-desktop-native`) and its keys: changing them loses settings.
+- Single-instance port 47913: changing it lets an old and a new version run side by side once.
 
 ## Domain rules
 

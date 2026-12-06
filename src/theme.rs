@@ -1,0 +1,117 @@
+//! The only place for colors, spacing and corner radii. Light and dark follow the system.
+
+use eframe::egui::{self, Color32, CornerRadius, Margin, Stroke, Visuals};
+
+pub const ACCENT: Color32 = Color32::from_rgb(0x33, 0x85, 0x74);
+pub const OK: Color32 = Color32::from_rgb(0x2e, 0xa0, 0x43);
+pub const BAD: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
+pub const URGENT: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
+pub const HIGH: Color32 = Color32::from_rgb(0xe0, 0x8a, 0x1e);
+
+pub const RADIUS: u8 = 10;
+pub const GAP: f32 = 8.0;
+pub const CARD_PAD: i8 = 12;
+
+/// Card background per theme.
+pub fn card_fill(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(0x24, 0x28, 0x2b)
+    } else {
+        Color32::WHITE
+    }
+}
+
+pub fn muted(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_gray(150)
+    } else {
+        Color32::from_gray(110)
+    }
+}
+
+fn visuals(dark: bool) -> Visuals {
+    let mut v = if dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    };
+    v.panel_fill = if dark {
+        Color32::from_rgb(0x17, 0x1a, 0x1c)
+    } else {
+        Color32::from_rgb(0xf2, 0xf4, 0xf3)
+    };
+    v.window_fill = v.panel_fill;
+    // egui's default text is quite dim; this keeps body text well above WCAG AA contrast.
+    v.widgets.noninteractive.fg_stroke.color = if dark {
+        Color32::from_gray(215)
+    } else {
+        Color32::from_gray(35)
+    };
+    v.selection.bg_fill = ACCENT;
+    v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+    v.hyperlink_color = if dark {
+        Color32::from_rgb(0x6c, 0xc9, 0xb3)
+    } else {
+        ACCENT
+    };
+    let r = CornerRadius::same(RADIUS / 2 + 2);
+    for w in [
+        &mut v.widgets.noninteractive,
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
+        &mut v.widgets.open,
+    ] {
+        w.corner_radius = r;
+    }
+    v.widgets.active.bg_fill = ACCENT;
+    v.widgets.active.weak_bg_fill = ACCENT;
+    v
+}
+
+pub fn apply(ctx: &egui::Context) {
+    ctx.set_visuals_of(egui::Theme::Dark, visuals(true));
+    ctx.set_visuals_of(egui::Theme::Light, visuals(false));
+    ctx.all_styles_mut(|s| {
+        s.spacing.item_spacing = egui::vec2(GAP, GAP);
+        s.spacing.button_padding = egui::vec2(12.0, 6.0);
+        s.spacing.window_margin = Margin::same(CARD_PAD);
+        s.spacing.interact_size.y = 28.0;
+    });
+}
+
+pub fn priority_color(p: u8) -> Option<Color32> {
+    match p {
+        5 => Some(URGENT),
+        4 => Some(HIGH),
+        _ => None,
+    }
+}
+
+/// Color emoji from the system font, so nothing needs to be bundled. Without one, egui's
+/// bundled monochrome emoji font is used.
+pub fn load_emoji_font(ctx: &egui::Context) {
+    let windir = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    let candidates = [
+        format!(r"{windir}\Fonts\seguiemj.ttf"),
+        "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf".into(),
+        "/usr/share/fonts/noto/NotoColorEmoji.ttf".into(),
+        "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf".into(),
+        "/System/Library/Fonts/Apple Color Emoji.ttc".into(),
+    ];
+    let Some(bytes) = candidates.iter().find_map(|p| std::fs::read(p).ok()) else {
+        return;
+    };
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "color-emoji".into(),
+        std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+    );
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        let list = fonts.families.entry(family).or_default();
+        // Right after the main text font: before the bundled monochrome emoji, but letters
+        // still come from the text font.
+        list.insert(1.min(list.len()), "color-emoji".into());
+    }
+    ctx.set_fonts(fonts);
+}

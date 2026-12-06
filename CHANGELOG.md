@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
-- First version.
+- Tray app with native notifications on Windows and Linux; closing the window keeps it in the tray, `--minimized` starts hidden.
+- Subscriptions to several ntfy servers and topics, with reconnect and catch-up after standby.
+- Notification rules: minimum priority, do not disturb (also in the tray menu), quiet hours.
+- Message list with color emoji tags, priority, links, actions and attachments; light and dark mode.
+- English and German interface.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

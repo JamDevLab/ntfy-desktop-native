@@ -24,7 +24,10 @@ A small tray app for [ntfy](https://ntfy.sh) on Windows and Linux. It subscribes
 - **Tray first**: closing the window keeps it running in the tray.
 - **Reliable stream**: reconnects with backoff and fetches missed messages after standby.
 - **Notification rules**: minimum priority, do not disturb, muted topics and quiet hours.
-- **Emoji tags**: ntfy tags like `warning` show as ⚠️.
+- **Multiple servers**: ntfy.sh and self-hosted servers side by side, topics filterable.
+- **Emoji tags in color**: ntfy tags like `warning` show as ⚠️, using the system emoji font.
+- **Safe links**: click URLs, actions and attachments open in the browser; only `http`, `https` and `mailto` links are opened.
+- **English and German**: follows the system language or set it in Settings.
 - **Light and dark mode**: follows the system.
 
 ## Privacy
