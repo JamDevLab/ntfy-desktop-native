@@ -31,6 +31,16 @@ pub struct Strings {
     pub attachment: &'static str,
     pub about: &'static str,
     pub priorities: [&'static str; 5],
+    pub username: &'static str,
+    pub username_hint: &'static str,
+    pub secret: &'static str,
+    pub secret_saved: &'static str,
+    pub forget_secret: &'static str,
+    pub secret_failed: &'static str,
+    pub popup_mode: &'static str,
+    pub popup_hint: &'static str,
+    pub restart_needed: &'static str,
+    pub source_code: &'static str,
 }
 
 pub const EN: Strings = Strings {
@@ -64,6 +74,16 @@ pub const EN: Strings = Strings {
     attachment: "Attachment",
     about: "Free software under AGPL-3.0-or-later",
     priorities: ["min", "low", "default", "high", "urgent"],
+    username: "Username",
+    username_hint: "empty when using an access token",
+    secret: "Password or access token",
+    secret_saved: "saved, type to replace",
+    forget_secret: "Forget password",
+    secret_failed: "Credential store error",
+    popup_mode: "Open as popup next to the tray icon",
+    popup_hint: "Borderless window above the tray icon that hides when you click elsewhere",
+    restart_needed: "Takes effect after restarting the app",
+    source_code: "Source code",
 };
 
 pub const DE: Strings = Strings {
@@ -97,6 +117,16 @@ pub const DE: Strings = Strings {
     attachment: "Anhang",
     about: "Freie Software unter AGPL-3.0-or-later",
     priorities: ["min", "niedrig", "normal", "hoch", "dringend"],
+    username: "Benutzername",
+    username_hint: "leer lassen bei Zugriffstoken",
+    secret: "Passwort oder Zugriffstoken",
+    secret_saved: "gespeichert, zum Ersetzen neu eingeben",
+    forget_secret: "Passwort löschen",
+    secret_failed: "Fehler im Passwort-Tresor",
+    popup_mode: "Als Popup am Tray-Symbol öffnen",
+    popup_hint: "Rahmenloses Fenster über dem Tray-Symbol, das sich beim Klick daneben schließt",
+    restart_needed: "Wird nach einem Neustart der App wirksam",
+    source_code: "Quellcode",
 };
 
 /// `setting`: "en", "de" or "auto" (system language).

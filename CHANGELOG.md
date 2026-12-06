@@ -13,5 +13,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Notification rules: minimum priority, do not disturb (also in the tray menu), quiet hours.
 - Message list with color emoji tags, priority, links, actions and attachments; light and dark mode.
 - English and German interface.
+- Login with access token or username and password, stored in the system credential store.
+- Optional popup mode next to the tray icon.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

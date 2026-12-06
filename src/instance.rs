@@ -50,7 +50,7 @@ pub fn listen(listener: TcpListener, tx: Sender<TrayCmd>, ctx: egui::Context) {
             let mut line = String::new();
             if BufReader::new(&stream).read_line(&mut line).is_ok() && line == HELLO {
                 let _ = stream.write_all(ACK.as_bytes());
-                let _ = tx.send(TrayCmd::Show);
+                let _ = tx.send(TrayCmd::Show(None));
                 ctx.request_repaint();
             }
         }

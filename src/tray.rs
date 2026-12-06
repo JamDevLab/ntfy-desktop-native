@@ -3,6 +3,7 @@
 
 use crate::i18n::Strings;
 use eframe::egui;
+use ntfy_desktop_native::popup;
 use std::sync::{Arc, mpsc};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -10,7 +11,8 @@ use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIc
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
 pub enum TrayCmd {
-    Show,
+    /// Show the window; the tray icon rect in physical pixels if the platform reports it.
+    Show(Option<popup::Rect>),
     ToggleDnd,
     Quit,
 }
@@ -79,7 +81,7 @@ impl Tray {
         let (menu_tx, menu_ctx, out_tx) = (tx.clone(), ctx.clone(), tx.clone());
         MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
             let cmd = match &e.id {
-                id if *id == ids.0 => TrayCmd::Show,
+                id if *id == ids.0 => TrayCmd::Show(None),
                 id if *id == ids.1 => TrayCmd::ToggleDnd,
                 id if *id == ids.2 => TrayCmd::Quit,
                 _ => return,
@@ -91,10 +93,18 @@ impl Tray {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                rect,
                 ..
             } = e
             {
-                let _ = tx.send(TrayCmd::Show);
+                // Some Linux trays report no position (all zero): then the popup uses a corner.
+                let icon = (rect.size.width > 0).then_some(popup::Rect {
+                    x: rect.position.x as f32,
+                    y: rect.position.y as f32,
+                    w: rect.size.width as f32,
+                    h: rect.size.height as f32,
+                });
+                let _ = tx.send(TrayCmd::Show(icon));
                 ctx.request_repaint();
             }
         }));

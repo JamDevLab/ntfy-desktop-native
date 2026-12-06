@@ -12,7 +12,7 @@ MSGS = [
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def do_GET(self):
-        sys.stderr.write(f"GET {self.path}\n")
+        sys.stderr.write(f"GET {self.path} auth={self.headers.get('Authorization')}\n")
         self.send_response(200); self.send_header("Content-Type", "application/x-ndjson"); self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
         def send(obj):
             line = (json.dumps(obj) + "\n").encode()

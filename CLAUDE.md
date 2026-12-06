@@ -18,10 +18,12 @@ cargo build --release --target x86_64-pc-windows-gnu   # Windows exe via mingw-w
   - `ntfy.rs`: message model, `LineBuffer` (NDJSON stream parsing), `Backoff`.
   - `filter.rs`: whether a message shows a popup (priority, DND, muted topics, quiet hours).
   - `emoji.rs`: ntfy tags to emojis.
-  - `config.rs`: TOML settings (servers, topics, notification rules, language).
+  - `config.rs`: TOML settings (servers, topics, username, notification rules, language, popup).
+  - `popup.rs`: where the popup window goes relative to the tray icon.
 - Binary (`src/main.rs` + modules), GUI and I/O:
   - `app.rs`: eframe app (message list, settings); `App::logic` also runs while hidden.
   - `worker.rs`: tokio thread, one task per server, toasts via notify-rust.
+  - `secret.rs`: passwords/tokens in the OS credential store (keyring), never in the config file.
   - `tray.rs`, `instance.rs` (single instance via localhost port 47913), `i18n.rs` (EN/DE texts).
   - `theme.rs`: colors, spacing, radii and the emoji font; the only place for design values.
 - Dev screenshots without a screen grabber: `NTFY_SCREENSHOT=.tools/x.ppm [NTFY_THEME=light] XDG_CONFIG_HOME=.tools/xdg cargo run` (debug builds only); fake server: `python3 tools/fake_ntfy.py 18080`, convert with `python3 tools/ppm2png.py in.ppm out.png`.
@@ -31,6 +33,7 @@ Threads: main thread owns eframe and the tray and never blocks on I/O. The worke
 ## Must not break
 
 - Config file `config.toml` in the OS config dir (`de.JamDevLab.ntfy-desktop-native`) and its keys: changing them loses settings.
+- Credential store entries: service `ntfy-desktop-native`, account = server URL without trailing slash. Changing this loses saved logins.
 - Single-instance port 47913: changing it lets an old and a new version run side by side once.
 
 ## Domain rules

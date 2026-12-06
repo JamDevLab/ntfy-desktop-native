@@ -4,3 +4,4 @@ pub mod config;
 pub mod emoji;
 pub mod filter;
 pub mod ntfy;
+pub mod popup;

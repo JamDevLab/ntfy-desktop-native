@@ -4,6 +4,7 @@
 mod app;
 mod i18n;
 mod instance;
+mod secret;
 mod theme;
 mod tray;
 mod worker;
@@ -42,17 +43,27 @@ fn main() -> eframe::Result {
         ),
     };
 
+    let popup = cfg.popup;
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("ntfy-desktop-native")
+        .with_app_id("ntfy-desktop-native")
+        .with_inner_size([440.0, 640.0])
+        .with_min_inner_size([340.0, 400.0])
+        .with_icon(egui::IconData {
+            rgba: tray::icon_rgba(64, [0x33, 0x85, 0x74], false),
+            width: 64,
+            height: 64,
+        });
+    if popup {
+        // Borderless, no taskbar button, on top: opens next to the tray icon instead.
+        viewport = viewport
+            .with_decorations(false)
+            .with_taskbar(false)
+            .with_always_on_top()
+            .with_resizable(false);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("ntfy-desktop-native")
-            .with_app_id("ntfy-desktop-native")
-            .with_inner_size([440.0, 640.0])
-            .with_min_inner_size([340.0, 400.0])
-            .with_icon(egui::IconData {
-                rgba: tray::icon_rgba(64, [0x33, 0x85, 0x74], false),
-                width: 64,
-                height: 64,
-            }),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(
@@ -78,6 +89,7 @@ fn main() -> eframe::Result {
                 tray,
                 tray_rx,
                 minimized,
+                popup,
             })))
         }),
     )

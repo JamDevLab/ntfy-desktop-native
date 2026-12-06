@@ -13,5 +13,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Benachrichtigungsregeln: Mindest-Priorität, Bitte nicht stören (auch im Tray-Menü), Ruhezeiten.
 - Nachrichtenliste mit farbigen Emoji-Tags, Priorität, Links, Aktionen und Anhängen; Hell- und Dunkelmodus.
 - Oberfläche auf Deutsch und Englisch.
+- Anmeldung mit Zugriffstoken oder Benutzername und Passwort, gespeichert im Passwort-Tresor des Systems.
+- Optionaler Popup-Modus am Tray-Symbol.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

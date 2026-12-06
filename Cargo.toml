@@ -13,6 +13,7 @@ eframe = { version = "0.38.0", default-features = false, features = ["glow", "de
 egui = { version = "0.38", default-features = false, features = ["monochrome_emoji_fonts"] }  # only to enable features of the egui inside eframe
 emojis = "0.9.1"
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }  # color emoji fonts
+keyring = "4"
 notify-rust = "4.19.0"
 open = "5.4.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "system-proxy"] }

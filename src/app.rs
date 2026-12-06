@@ -1,6 +1,7 @@
 //! The eframe app: message list, settings and glue between tray, worker and window.
 
 use crate::i18n::{self, Strings};
+use crate::secret;
 use crate::theme;
 use crate::tray::{Status, Tray, TrayCmd};
 use crate::worker::{UiCommand, WorkerEvent};
@@ -8,9 +9,11 @@ use eframe::egui::{self, RichText};
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::ntfy::{Message, is_safe_link};
+use ntfy_desktop_native::popup;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Messages kept in memory; older ones drop out.
@@ -26,12 +29,21 @@ enum Tab {
 struct Draft {
     cfg: Config,
     topics: Vec<String>,
+    /// Newly typed password/token per server; empty keeps the stored one.
+    secrets: Vec<String>,
+    has_secret: Vec<bool>,
 }
 
 impl Draft {
     fn from(cfg: &Config) -> Self {
         Self {
             topics: cfg.servers.iter().map(|s| s.topics.join(", ")).collect(),
+            secrets: vec![String::new(); cfg.servers.len()],
+            has_secret: cfg
+                .servers
+                .iter()
+                .map(|s| matches!(secret::load(&s.url), Ok(Some(_))))
+                .collect(),
             cfg: cfg.clone(),
         }
     }
@@ -40,6 +52,7 @@ impl Draft {
         let mut cfg = self.cfg.clone();
         for (server, line) in cfg.servers.iter_mut().zip(&self.topics) {
             server.url = server.url.trim().to_string();
+            server.username = server.username.trim().to_string();
             server.topics = line
                 .split(',')
                 .map(|t| t.trim().to_string())
@@ -69,6 +82,15 @@ pub struct App {
     quitting: bool,
     /// Frames left in which to force the window hidden (for `--minimized`).
     hide_frames: u8,
+    /// Popup mode as of startup (window options can't change at runtime).
+    popup: bool,
+    /// Last known tray icon position in physical pixels.
+    tray_rect: Option<popup::Rect>,
+    was_focused: bool,
+    /// When the popup last hid because it lost focus.
+    hidden_at: Option<Instant>,
+    /// Popup started visible: move it to the tray corner on the first frame.
+    place_on_start: bool,
 }
 
 pub struct Parts {
@@ -80,6 +102,7 @@ pub struct Parts {
     pub tray: Tray,
     pub tray_rx: Receiver<TrayCmd>,
     pub minimized: bool,
+    pub popup: bool,
 }
 
 impl App {
@@ -106,6 +129,11 @@ impl App {
             tray_rx: p.tray_rx,
             quitting: false,
             hide_frames: if p.minimized { 3 } else { 0 },
+            popup: p.popup,
+            tray_rect: None,
+            was_focused: false,
+            hidden_at: None,
+            place_on_start: p.popup && !p.minimized,
         }
     }
 
@@ -120,6 +148,38 @@ impl App {
         let _ = self.worker.send(UiCommand::Apply(cfg.clone())); // worker gone only on shutdown
         self.draft = Draft::from(&cfg);
         self.cfg = cfg;
+    }
+
+    fn show_window(&mut self, ctx: &egui::Context, icon: Option<popup::Rect>) {
+        if self.popup {
+            // A click on the tray icon while the popup is open first takes its focus away
+            // (which hides it); that same click must not open it again.
+            if self
+                .hidden_at
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(400))
+            {
+                return;
+            }
+            self.tray_rect = icon.or(self.tray_rect);
+            let ppp = ctx.pixels_per_point();
+            let screen = ctx
+                .input(|i| i.viewport().monitor_size)
+                .unwrap_or(egui::vec2(1920.0, 1080.0));
+            let win = ctx
+                .input(|i| i.viewport().outer_rect)
+                .map_or(egui::vec2(440.0, 640.0), |r| r.size());
+            let icon = self.tray_rect.map(|r| popup::Rect {
+                x: r.x / ppp,
+                y: r.y / ppp,
+                w: r.w / ppp,
+                h: r.h / ppp,
+            });
+            let (x, y) = popup::position(icon, (win.x, win.y), (screen.x, screen.y));
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
     fn overall_status(&self) -> Status {
@@ -151,9 +211,12 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             ctx.request_repaint();
         }
+        if std::mem::take(&mut self.place_on_start) {
+            self.show_window(ctx, None);
+        }
         while let Ok(cmd) = self.tray_rx.try_recv() {
             match cmd {
-                TrayCmd::Show => show_window(ctx),
+                TrayCmd::Show(icon) => self.show_window(ctx, icon),
                 TrayCmd::ToggleDnd => {
                     let mut cfg = self.cfg.clone();
                     cfg.notify.dnd = !cfg.notify.dnd;
@@ -183,12 +246,17 @@ impl eframe::App for App {
                         *s = (connected, error);
                     }
                 }
-                WorkerEvent::ShowWindow => show_window(ctx),
+                WorkerEvent::ShowWindow => self.show_window(ctx, None),
             }
         }
         if focused {
             self.unread = false;
         }
+        if self.popup && self.was_focused && !focused {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.hidden_at = Some(Instant::now());
+        }
+        self.was_focused = focused;
         self.tray.set_state(self.overall_status(), self.unread);
 
         // Close button hides to tray; only the tray menu quits.
@@ -235,12 +303,6 @@ impl eframe::App for App {
             Tab::Settings => self.settings_ui(ui),
         });
     }
-}
-
-fn show_window(ctx: &egui::Context) {
-    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
 }
 
 impl App {
@@ -306,14 +368,17 @@ impl App {
                 }
                 ui.heading(t.servers);
                 let mut remove = None;
+                let mut forget = None;
                 let d = &mut self.draft;
-                for (i, (server, topics)) in d
+                for (i, ((server, topics), secret)) in d
                     .cfg
                     .servers
                     .iter_mut()
                     .zip(d.topics.iter_mut())
+                    .zip(d.secrets.iter_mut())
                     .enumerate()
                 {
+                    let has_secret = d.has_secret.get(i).copied().unwrap_or(false);
                     card(ui, dark, |ui| {
                         ui.label(t.server_url);
                         ui.add(
@@ -326,21 +391,50 @@ impl App {
                                 .hint_text("alerts, backups")
                                 .desired_width(f32::INFINITY),
                         );
+                        ui.label(t.username);
+                        ui.add(
+                            egui::TextEdit::singleline(&mut server.username)
+                                .hint_text(t.username_hint)
+                                .desired_width(f32::INFINITY),
+                        );
+                        ui.label(t.secret);
+                        ui.add(
+                            egui::TextEdit::singleline(secret)
+                                .password(true)
+                                .hint_text(if has_secret { t.secret_saved } else { "" })
+                                .desired_width(f32::INFINITY),
+                        );
                         if let Some((false, Some(err))) = self.status.get(i) {
                             ui.label(RichText::new(err).color(theme::BAD).small());
                         }
-                        if ui.button(t.remove).clicked() {
-                            remove = Some(i);
-                        }
+                        ui.horizontal(|ui| {
+                            if ui.button(t.remove).clicked() {
+                                remove = Some(i);
+                            }
+                            if has_secret && ui.button(t.forget_secret).clicked() {
+                                forget = Some(i);
+                            }
+                        });
                     });
                 }
+                if let Some(i) = forget {
+                    match secret::delete(&d.cfg.servers[i].url) {
+                        Ok(()) => d.has_secret[i] = false,
+                        Err(e) => self.notice = Some(format!("{}: {e}", t.secret_failed)),
+                    }
+                }
                 if let Some(i) = remove {
+                    // The stored secret stays until the user removes it; servers may come back.
                     d.cfg.servers.remove(i);
                     d.topics.remove(i);
+                    d.secrets.remove(i);
+                    d.has_secret.remove(i);
                 }
                 if ui.button(t.add_server).clicked() {
                     d.cfg.servers.push(Server::default());
                     d.topics.push(String::new());
+                    d.secrets.push(String::new());
+                    d.has_secret.push(false);
                 }
 
                 ui.add_space(theme::GAP);
@@ -393,6 +487,16 @@ impl App {
                         });
                 });
 
+                ui.checkbox(&mut d.cfg.popup, t.popup_mode)
+                    .on_hover_text(t.popup_hint);
+                if d.cfg.popup != self.popup {
+                    ui.label(
+                        RichText::new(t.restart_needed)
+                            .small()
+                            .color(theme::muted(dark)),
+                    );
+                }
+
                 ui.add_space(theme::GAP);
                 if ui
                     .add(
@@ -405,8 +509,21 @@ impl App {
                     .clicked()
                 {
                     let cfg = self.draft.to_config();
+                    // Store secrets first: the worker reads them when it restarts on apply.
+                    let mut errors = Vec::new();
+                    for (server, secret) in cfg.servers.iter().zip(&self.draft.secrets) {
+                        if !secret.is_empty()
+                            && let Err(e) = secret::store(&server.url, secret)
+                        {
+                            errors.push(e);
+                        }
+                    }
                     self.apply_config(cfg);
-                    self.tab = Tab::Messages;
+                    if errors.is_empty() {
+                        self.tab = Tab::Messages;
+                    } else {
+                        self.notice = Some(format!("{}: {}", t.secret_failed, errors.join("; ")));
+                    }
                 }
                 ui.add_space(theme::GAP * 2.0);
                 ui.label(
@@ -418,7 +535,10 @@ impl App {
                     .small()
                     .color(theme::muted(dark)),
                 );
-                ui.hyperlink("https://github.com/JamDevLab/ntfy-desktop-native");
+                ui.hyperlink_to(
+                    t.source_code,
+                    "https://github.com/JamDevLab/ntfy-desktop-native",
+                );
             });
     }
 }

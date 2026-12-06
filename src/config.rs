@@ -11,6 +11,8 @@ pub struct Config {
     pub notify: NotifySettings,
     /// "auto", "en" or "de".
     pub language: String,
+    /// Borderless window that opens next to the tray icon and hides when it loses focus.
+    pub popup: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +21,9 @@ pub struct Server {
     /// Base URL, e.g. "https://ntfy.sh".
     pub url: String,
     pub topics: Vec<String>,
+    /// Empty: the secret (if any) is an access token. Otherwise user + password login.
+    /// The secret itself lives in the OS credential store, never in this file.
+    pub username: String,
 }
 
 impl Default for Config {
@@ -27,6 +32,7 @@ impl Default for Config {
             servers: vec![Server::default()],
             notify: NotifySettings::default(),
             language: "auto".into(),
+            popup: false,
         }
     }
 }
@@ -36,6 +42,7 @@ impl Default for Server {
         Self {
             url: "https://ntfy.sh".into(),
             topics: Vec::new(),
+            username: String::new(),
         }
     }
 }
@@ -92,6 +99,7 @@ mod tests {
         Server {
             url: url.into(),
             topics: topics.iter().map(|t| t.to_string()).collect(),
+            username: String::new(),
         }
     }
 
@@ -134,6 +142,14 @@ mod tests {
         cfg.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), cfg);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn older_config_without_new_keys_still_loads() {
+        let old = "language = \"de\"\n[[servers]]\nurl = \"https://ntfy.sh\"\ntopics = [\"a\"]\n";
+        let cfg: Config = toml::from_str(old).unwrap();
+        assert_eq!(cfg.servers[0].username, "");
+        assert!(!cfg.popup);
     }
 
     #[test]

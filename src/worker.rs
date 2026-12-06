@@ -111,11 +111,30 @@ async fn subscribe(
 ) {
     let mut since: Option<String> = None;
     let mut backoff = Backoff::default();
+    // The credential store can block (D-Bus on Linux), so it is read off the async thread.
+    let base = server.url.clone();
+    let secret = match tokio::task::spawn_blocking(move || crate::secret::load(&base)).await {
+        Ok(Ok(s)) => s,
+        Ok(Err(e)) => {
+            // Without the secret the server answers 401, which the status line then shows.
+            eprintln!("credential store: {e}");
+            None
+        }
+        Err(_) => None,
+    };
     loop {
         let Some(url) = server.stream_url(since.as_deref()) else {
             return; // no topics: nothing to do until settings change
         };
-        let err = stream_once(idx, &url, &client, &notify, &ui, &mut since, &mut backoff).await;
+        let mut req = client.get(url);
+        if let Some(secret) = &secret {
+            req = if server.username.trim().is_empty() {
+                req.bearer_auth(secret)
+            } else {
+                req.basic_auth(server.username.trim(), Some(secret))
+            };
+        }
+        let err = stream_once(idx, req, &notify, &ui, &mut since, &mut backoff).await;
         ui.send(WorkerEvent::Status {
             server: idx,
             connected: false,
@@ -128,8 +147,7 @@ async fn subscribe(
 /// Runs one connection until it fails; returns why.
 async fn stream_once(
     idx: usize,
-    url: &str,
-    client: &reqwest::Client,
+    req: reqwest::RequestBuilder,
     notify: &NotifySettings,
     ui: &Ui,
     since: &mut Option<String>,
@@ -137,12 +155,7 @@ async fn stream_once(
 ) -> String {
     // 60 s margin for clock skew between us and the server.
     let connected_at = chrono::Utc::now().timestamp() - 60;
-    let mut resp = match client
-        .get(url)
-        .send()
-        .await
-        .and_then(|r| r.error_for_status())
-    {
+    let mut resp = match req.send().await.and_then(|r| r.error_for_status()) {
         Ok(r) => r,
         Err(e) => return e.to_string(),
     };
