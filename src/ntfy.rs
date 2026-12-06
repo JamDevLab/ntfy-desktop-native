@@ -31,6 +31,21 @@ pub struct Message {
     pub content_type: Option<String>,
 }
 
+impl Message {
+    /// Case-insensitive substring search over title, message and topic; empty query matches all.
+    pub fn matches(&self, query: &str) -> bool {
+        let q = query.trim().to_lowercase();
+        [
+            Some(&self.topic),
+            self.title.as_ref(),
+            self.message.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|f| f.to_lowercase().contains(&q))
+    }
+}
+
 fn default_priority() -> u8 {
     3
 }
@@ -180,6 +195,19 @@ mod tests {
         assert_eq!(m.priority, 5);
         assert_eq!(m.actions[0].label, "Open");
         assert_eq!(m.attachment.as_ref().unwrap().size, Some(42));
+    }
+
+    #[test]
+    fn search_is_case_insensitive_over_title_message_topic() {
+        let m: Message = serde_json::from_str(
+            r#"{"id":"1","time":1,"event":"message","topic":"Alerts","title":"Disk Full","message":"sda1 at 94%"}"#,
+        )
+        .unwrap();
+        assert!(m.matches("")); // empty matches everything
+        assert!(m.matches("disk"));
+        assert!(m.matches(" SDA1 "));
+        assert!(m.matches("alert"));
+        assert!(!m.matches("backup"));
     }
 
     #[test]

@@ -78,6 +78,7 @@ pub struct App {
     tab: Tab,
     settings_tab: SettingsTab,
     topic_filter: Option<String>,
+    search: String,
     /// Publish bar: index into `publish_targets()`, message text, pending flag, last error.
     pub_target: usize,
     pub_text: String,
@@ -161,6 +162,7 @@ impl App {
             notice: p.notice,
             settings_tab: debug_tab.unwrap_or(SettingsTab::Server),
             topic_filter: None,
+            search: String::new(),
             pub_target: 0,
             pub_text: String::new(),
             pub_sending: false,
@@ -427,6 +429,11 @@ impl App {
                 }
             });
         });
+        ui.add(
+            egui::TextEdit::singleline(&mut self.search)
+                .hint_text(t.search_hint)
+                .desired_width(f32::INFINITY),
+        );
         if let Some(topic) = toggle_mute {
             let mut cfg = self.cfg.clone();
             let muted = &mut cfg.notify.muted_topics;
@@ -446,6 +453,7 @@ impl App {
             .iter()
             .map(|e| &e.msg)
             .filter(|m| self.topic_filter.as_ref().is_none_or(|f| *f == m.topic))
+            .filter(|m| m.matches(&self.search))
             .collect();
         if visible.is_empty() {
             ui.add_space(40.0);
