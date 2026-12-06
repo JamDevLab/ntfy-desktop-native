@@ -18,5 +18,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Nachrichtenverlauf bleibt nach einem Neustart erhalten (letzte 500 Nachrichten); während die App geschlossen war gesendete Nachrichten werden beim Start nachgeladen.
 - Glocken-Logo für Tray (grau offline, roter Punkt bei Ungelesenem), Fenster, Toasts und die Windows-Exe.
 - Einstellbarer App-Name (Fenstertitel, Tray-Tooltip, Toasts), wirksam nach einem Neustart.
+- Einstellungen sind in die Reiter Server, Benachrichtigungen und Allgemein aufgeteilt; Speichern bleibt sichtbar und es muss nicht gescrollt werden.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

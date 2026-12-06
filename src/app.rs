@@ -24,6 +24,13 @@ enum Tab {
     Settings,
 }
 
+#[derive(PartialEq, Clone, Copy)]
+enum SettingsTab {
+    Server,
+    Notifications,
+    General,
+}
+
 /// Settings form state; topics are edited as one comma-separated line per server.
 struct Draft {
     cfg: Config,
@@ -69,6 +76,7 @@ pub struct App {
     notice: Option<String>,
     t: &'static Strings,
     tab: Tab,
+    settings_tab: SettingsTab,
     topic_filter: Option<String>,
     messages: VecDeque<Entry>,
     cache: Cache,
@@ -111,12 +119,22 @@ pub struct Parts {
 
 impl App {
     pub fn new(p: Parts) -> Self {
+        // Dev only: NTFY_DEBUG_TAB=server|notifications|general opens that settings sub-tab.
+        #[cfg(debug_assertions)]
+        let debug_tab = match std::env::var("NTFY_DEBUG_TAB").as_deref() {
+            Ok("server") => Some(SettingsTab::Server),
+            Ok("notifications") => Some(SettingsTab::Notifications),
+            Ok("general") => Some(SettingsTab::General),
+            _ => None,
+        };
+        #[cfg(not(debug_assertions))]
+        let debug_tab: Option<SettingsTab> = None;
         Self {
             t: i18n::strings(&p.cfg.language),
             draft: Draft::from(&p.cfg),
             status: vec![(false, None); p.cfg.servers.len()],
             // No topics yet: open settings first.
-            tab: if p.cfg.servers.iter().all(|s| s.topics.is_empty()) {
+            tab: if debug_tab.is_some() || p.cfg.servers.iter().all(|s| s.topics.is_empty()) {
                 Tab::Settings
             } else {
                 Tab::Messages
@@ -125,6 +143,7 @@ impl App {
             cfg: p.cfg,
             cfg_path: p.cfg_path,
             notice: p.notice,
+            settings_tab: debug_tab.unwrap_or(SettingsTab::Server),
             topic_filter: None,
             messages: p.messages,
             cache: p.cache,
@@ -320,6 +339,9 @@ impl eframe::App for App {
             });
             ui.add_space(theme::GAP / 2.0);
         });
+        if self.tab == Tab::Settings {
+            egui::Panel::bottom("save").show(ui, |ui| self.save_bar(ui));
+        }
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
             Tab::Messages => self.messages_ui(ui),
             Tab::Settings => self.settings_ui(ui),
@@ -388,202 +410,225 @@ impl App {
     fn settings_ui(&mut self, ui: &mut egui::Ui) {
         let t = self.t;
         let dark = ui.visuals().dark_mode;
+        ui.horizontal(|ui| {
+            for (tab, label) in [
+                (SettingsTab::Server, t.tab_server),
+                (SettingsTab::Notifications, t.notifications),
+                (SettingsTab::General, t.tab_general),
+            ] {
+                ui.selectable_value(&mut self.settings_tab, tab, RichText::new(label).size(15.0));
+            }
+        });
         egui::ScrollArea::vertical()
             .auto_shrink(false)
-            .show(ui, |ui| {
-                if let Some(n) = &self.notice {
-                    ui.label(RichText::new(n).color(theme::muted(dark)));
-                }
-                ui.heading(t.servers);
-                let mut remove = None;
-                let mut forget = None;
-                let d = &mut self.draft;
-                for (i, ((server, topics), secret)) in d
-                    .cfg
-                    .servers
-                    .iter_mut()
-                    .zip(d.topics.iter_mut())
-                    .zip(d.secrets.iter_mut())
-                    .enumerate()
-                {
-                    let has_secret = d.has_secret.get(i).copied().unwrap_or(false);
-                    card(ui, dark, |ui| {
-                        ui.label(t.server_url);
-                        ui.add(
-                            egui::TextEdit::singleline(&mut server.url)
-                                .desired_width(f32::INFINITY),
-                        );
-                        ui.label(t.topics_hint);
-                        ui.add(
-                            egui::TextEdit::singleline(topics)
-                                .hint_text("alerts, backups")
-                                .desired_width(f32::INFINITY),
-                        );
-                        ui.label(t.username);
-                        ui.add(
-                            egui::TextEdit::singleline(&mut server.username)
-                                .hint_text(t.username_hint)
-                                .desired_width(f32::INFINITY),
-                        );
-                        ui.label(t.secret);
-                        ui.add(
-                            egui::TextEdit::singleline(secret)
-                                .password(true)
-                                .hint_text(if has_secret { t.secret_saved } else { "" })
-                                .desired_width(f32::INFINITY),
-                        );
-                        if let Some((false, Some(err))) = self.status.get(i) {
-                            ui.label(RichText::new(err).color(theme::BAD).small());
-                        }
-                        ui.horizontal(|ui| {
-                            if ui.button(t.remove).clicked() {
-                                remove = Some(i);
+            .show(ui, |ui| match self.settings_tab {
+                SettingsTab::Server => {
+                    ui.heading(t.servers);
+                    let mut remove = None;
+                    let mut forget = None;
+                    let d = &mut self.draft;
+                    for (i, ((server, topics), secret)) in d
+                        .cfg
+                        .servers
+                        .iter_mut()
+                        .zip(d.topics.iter_mut())
+                        .zip(d.secrets.iter_mut())
+                        .enumerate()
+                    {
+                        let has_secret = d.has_secret.get(i).copied().unwrap_or(false);
+                        card(ui, dark, |ui| {
+                            ui.label(t.server_url);
+                            ui.add(
+                                egui::TextEdit::singleline(&mut server.url)
+                                    .desired_width(f32::INFINITY),
+                            );
+                            ui.label(t.topics_hint);
+                            ui.add(
+                                egui::TextEdit::singleline(topics)
+                                    .hint_text("alerts, backups")
+                                    .desired_width(f32::INFINITY),
+                            );
+                            ui.label(t.username);
+                            ui.add(
+                                egui::TextEdit::singleline(&mut server.username)
+                                    .hint_text(t.username_hint)
+                                    .desired_width(f32::INFINITY),
+                            );
+                            ui.label(t.secret);
+                            ui.add(
+                                egui::TextEdit::singleline(secret)
+                                    .password(true)
+                                    .hint_text(if has_secret { t.secret_saved } else { "" })
+                                    .desired_width(f32::INFINITY),
+                            );
+                            if let Some((false, Some(err))) = self.status.get(i) {
+                                ui.label(RichText::new(err).color(theme::BAD).small());
                             }
-                            if has_secret && ui.button(t.forget_secret).clicked() {
-                                forget = Some(i);
-                            }
+                            ui.horizontal(|ui| {
+                                if ui.button(t.remove).clicked() {
+                                    remove = Some(i);
+                                }
+                                if has_secret && ui.button(t.forget_secret).clicked() {
+                                    forget = Some(i);
+                                }
+                            });
                         });
-                    });
-                }
-                if let Some(i) = forget {
-                    match secret::delete(&d.cfg.servers[i].url) {
-                        Ok(()) => d.has_secret[i] = false,
-                        Err(e) => self.notice = Some(format!("{}: {e}", t.secret_failed)),
+                    }
+                    if let Some(i) = forget {
+                        match secret::delete(&d.cfg.servers[i].url) {
+                            Ok(()) => d.has_secret[i] = false,
+                            Err(e) => self.notice = Some(format!("{}: {e}", t.secret_failed)),
+                        }
+                    }
+                    if let Some(i) = remove {
+                        // The stored secret stays until the user removes it; servers may come back.
+                        d.cfg.servers.remove(i);
+                        d.topics.remove(i);
+                        d.secrets.remove(i);
+                        d.has_secret.remove(i);
+                    }
+                    if ui.button(t.add_server).clicked() {
+                        d.cfg.servers.push(Server::default());
+                        d.topics.push(String::new());
+                        d.secrets.push(String::new());
+                        d.has_secret.push(false);
                     }
                 }
-                if let Some(i) = remove {
-                    // The stored secret stays until the user removes it; servers may come back.
-                    d.cfg.servers.remove(i);
-                    d.topics.remove(i);
-                    d.secrets.remove(i);
-                    d.has_secret.remove(i);
+                SettingsTab::Notifications => {
+                    let d = &mut self.draft;
+                    ui.heading(t.notifications);
+                    card(ui, dark, |ui| {
+                        let n = &mut d.cfg.notify;
+                        ui.checkbox(&mut n.dnd, t.dnd);
+                        ui.horizontal(|ui| {
+                            ui.label(t.min_priority);
+                            let name =
+                                |p: u8| format!("{p} ({})", t.priorities[usize::from(p - 1)]);
+                            egui::ComboBox::from_id_salt("min_priority")
+                                .selected_text(name(n.min_priority))
+                                .show_ui(ui, |ui| {
+                                    for p in 1..=5 {
+                                        ui.selectable_value(&mut n.min_priority, p, name(p));
+                                    }
+                                });
+                        });
+                        let mut on = n.quiet_hours.is_some();
+                        ui.checkbox(&mut on, t.quiet_hours);
+                        if on {
+                            let (mut a, mut b) = n.quiet_hours.unwrap_or((22 * 60, 7 * 60));
+                            ui.horizontal(|ui| {
+                                ui.label(t.from);
+                                time_edit(ui, &mut a);
+                                ui.label(t.to);
+                                time_edit(ui, &mut b);
+                            });
+                            n.quiet_hours = Some((a, b));
+                        } else {
+                            n.quiet_hours = None;
+                        }
+                    });
                 }
-                if ui.button(t.add_server).clicked() {
-                    d.cfg.servers.push(Server::default());
-                    d.topics.push(String::new());
-                    d.secrets.push(String::new());
-                    d.has_secret.push(false);
-                }
-
-                ui.add_space(theme::GAP);
-                ui.heading(t.notifications);
-                card(ui, dark, |ui| {
-                    let n = &mut d.cfg.notify;
-                    ui.checkbox(&mut n.dnd, t.dnd);
+                SettingsTab::General => {
+                    let d = &mut self.draft;
                     ui.horizontal(|ui| {
-                        ui.label(t.min_priority);
-                        let name = |p: u8| format!("{p} ({})", t.priorities[usize::from(p - 1)]);
-                        egui::ComboBox::from_id_salt("min_priority")
-                            .selected_text(name(n.min_priority))
+                        ui.label(t.language);
+                        egui::ComboBox::from_id_salt("language")
+                            .selected_text(match d.cfg.language.as_str() {
+                                "en" => "English",
+                                "de" => "Deutsch",
+                                _ => "Auto",
+                            })
                             .show_ui(ui, |ui| {
-                                for p in 1..=5 {
-                                    ui.selectable_value(&mut n.min_priority, p, name(p));
+                                for (v, label) in
+                                    [("auto", "Auto"), ("en", "English"), ("de", "Deutsch")]
+                                {
+                                    ui.selectable_value(&mut d.cfg.language, v.to_string(), label);
                                 }
                             });
                     });
-                    let mut on = n.quiet_hours.is_some();
-                    ui.checkbox(&mut on, t.quiet_hours);
-                    if on {
-                        let (mut a, mut b) = n.quiet_hours.unwrap_or((22 * 60, 7 * 60));
-                        ui.horizontal(|ui| {
-                            ui.label(t.from);
-                            time_edit(ui, &mut a);
-                            ui.label(t.to);
-                            time_edit(ui, &mut b);
-                        });
-                        n.quiet_hours = Some((a, b));
-                    } else {
-                        n.quiet_hours = None;
+
+                    ui.horizontal(|ui| {
+                        ui.label(t.app_name);
+                        ui.text_edit_singleline(&mut d.cfg.app_name);
+                    });
+                    if d.cfg.app_name != self.app_name {
+                        ui.label(
+                            RichText::new(t.restart_needed)
+                                .small()
+                                .color(theme::muted(dark)),
+                        );
                     }
-                });
+                    ui.checkbox(&mut d.cfg.popup, t.popup_mode)
+                        .on_hover_text(t.popup_hint);
+                    ui.checkbox(&mut d.cfg.autostart, t.autostart);
+                    if d.cfg.popup != self.popup {
+                        ui.label(
+                            RichText::new(t.restart_needed)
+                                .small()
+                                .color(theme::muted(dark)),
+                        );
+                    }
 
-                ui.add_space(theme::GAP);
-                ui.horizontal(|ui| {
-                    ui.label(t.language);
-                    egui::ComboBox::from_id_salt("language")
-                        .selected_text(match d.cfg.language.as_str() {
-                            "en" => "English",
-                            "de" => "Deutsch",
-                            _ => "Auto",
-                        })
-                        .show_ui(ui, |ui| {
-                            for (v, label) in
-                                [("auto", "Auto"), ("en", "English"), ("de", "Deutsch")]
-                            {
-                                ui.selectable_value(&mut d.cfg.language, v.to_string(), label);
-                            }
-                        });
-                });
-
-                ui.horizontal(|ui| {
-                    ui.label(t.app_name);
-                    ui.text_edit_singleline(&mut d.cfg.app_name);
-                });
-                if d.cfg.app_name != self.app_name {
-                    ui.label(
-                        RichText::new(t.restart_needed)
+                    ui.add_space(theme::GAP);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.label(
+                            RichText::new(format!(
+                                "{} {} · AGPL-3.0-or-later · ",
+                                self.app_name,
+                                env!("CARGO_PKG_VERSION")
+                            ))
                             .small()
                             .color(theme::muted(dark)),
-                    );
+                        );
+                        ui.hyperlink_to(
+                            RichText::new(t.source_code).small(),
+                            "https://github.com/JamDevLab/ntfy-desktop-native",
+                        );
+                    });
                 }
-                ui.checkbox(&mut d.cfg.popup, t.popup_mode)
-                    .on_hover_text(t.popup_hint);
-                ui.checkbox(&mut d.cfg.autostart, t.autostart);
-                if d.cfg.popup != self.popup {
-                    ui.label(
-                        RichText::new(t.restart_needed)
-                            .small()
-                            .color(theme::muted(dark)),
-                    );
-                }
+            });
+    }
 
-                ui.add_space(theme::GAP);
-                if ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new(t.save).strong().color(egui::Color32::WHITE),
-                        )
+    /// Save button and notice, pinned below the settings so every sub-tab shows them.
+    fn save_bar(&mut self, ui: &mut egui::Ui) {
+        let t = self.t;
+        ui.add_space(theme::GAP / 2.0);
+        ui.horizontal(|ui| {
+            if ui
+                .add(
+                    egui::Button::new(RichText::new(t.save).strong().color(egui::Color32::WHITE))
                         .fill(theme::ACCENT)
                         .min_size(egui::vec2(120.0, 32.0)),
-                    )
-                    .clicked()
-                {
-                    let cfg = self.draft.to_config();
-                    // Store secrets first: the worker reads them when it restarts on apply.
-                    let mut errors = Vec::new();
-                    for (server, secret) in cfg.servers.iter().zip(&self.draft.secrets) {
-                        if !secret.is_empty()
-                            && let Err(e) = secret::store(&server.url, secret)
-                        {
-                            errors.push(e);
-                        }
-                    }
-                    // Also on unchanged settings: repairs the entry if the exe was moved.
-                    let autostart = autostart::set(cfg.autostart);
-                    self.apply_config(cfg);
-                    if let Err(e) = autostart {
-                        self.notice = Some(format!("{}: {e}", t.autostart_failed));
-                    } else if errors.is_empty() {
-                        self.tab = Tab::Messages;
-                    } else {
-                        self.notice = Some(format!("{}: {}", t.secret_failed, errors.join("; ")));
+                )
+                .clicked()
+            {
+                let cfg = self.draft.to_config();
+                // Store secrets first: the worker reads them when it restarts on apply.
+                let mut errors = Vec::new();
+                for (server, secret) in cfg.servers.iter().zip(&self.draft.secrets) {
+                    if !secret.is_empty()
+                        && let Err(e) = secret::store(&server.url, secret)
+                    {
+                        errors.push(e);
                     }
                 }
-                ui.add_space(theme::GAP * 2.0);
-                ui.label(
-                    RichText::new(format!(
-                        "ntfy-desktop-native {} · {} · © 2026 JamDevLab",
-                        env!("CARGO_PKG_VERSION"),
-                        t.about
-                    ))
-                    .small()
-                    .color(theme::muted(dark)),
-                );
-                ui.hyperlink_to(
-                    t.source_code,
-                    "https://github.com/JamDevLab/ntfy-desktop-native",
-                );
-            });
+                // Also on unchanged settings: repairs the entry if the exe was moved.
+                let autostart = autostart::set(cfg.autostart);
+                self.apply_config(cfg);
+                if let Err(e) = autostart {
+                    self.notice = Some(format!("{}: {e}", t.autostart_failed));
+                } else if errors.is_empty() {
+                    self.tab = Tab::Messages;
+                } else {
+                    self.notice = Some(format!("{}: {}", t.secret_failed, errors.join("; ")));
+                }
+            }
+            if let Some(n) = &self.notice {
+                ui.label(RichText::new(n).color(theme::muted(ui.visuals().dark_mode)));
+            }
+        });
+        ui.add_space(theme::GAP / 2.0);
     }
 }
 

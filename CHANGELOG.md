@@ -19,5 +19,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Message history survives restarts (last 500 messages); messages sent while the app was closed are fetched on start.
 - Bell logo for the tray (grey when offline, red dot for unread), window, toasts and the Windows exe.
 - Configurable app name (window title, tray tooltip, toasts), applied after a restart.
+- Settings are split into Server, Notifications and General tabs; the Save button stays visible and nothing needs scrolling.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
