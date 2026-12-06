@@ -102,13 +102,21 @@ pub fn load_emoji_font(ctx: &egui::Context) {
         "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf".into(),
         "/System/Library/Fonts/Apple Color Emoji.ttc".into(),
     ];
-    let Some(bytes) = candidates.iter().find_map(|p| std::fs::read(p).ok()) else {
+    // Mapped, not read: only the pages egui actually touches (a few glyphs) become resident.
+    let Some(map) = candidates.iter().find_map(|p| {
+        let file = std::fs::File::open(p).ok()?;
+        // SAFETY: a system font file; if it were truncated while mapped we would crash,
+        // the same risk every font loader takes.
+        unsafe { memmap2::Mmap::map(&file).ok() }
+    }) else {
         return;
     };
+    // Leaked on purpose: the font lives as long as the app.
+    let bytes: &'static [u8] = Box::leak(Box::new(map));
     let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert(
         "color-emoji".into(),
-        std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+        std::sync::Arc::new(egui::FontData::from_static(bytes)),
     );
     for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
         let list = fonts.families.entry(family).or_default();

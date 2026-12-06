@@ -14,6 +14,7 @@ egui = { version = "0.38", default-features = false, features = ["monochrome_emo
 emojis = "0.9.1"
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }  # color emoji fonts
 keyring = "4"
+memmap2 = "0.9.12"  # map the system emoji font instead of reading ~10 MB into RAM
 png = "0.18.1"  # decode the embedded logo
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }  # attachment previews
 open = "5.4.5"

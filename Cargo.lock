@@ -2361,6 +2361,7 @@ dependencies = [
  "epaint",
  "image",
  "keyring",
+ "memmap2",
  "notify-rust",
  "open",
  "png",
