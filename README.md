@@ -37,7 +37,7 @@ There is no release yet. See [Development](#development) to build it yourself.
 
 ## Development
 
-Requirements: Rust (stable). On Linux also the GTK 3, Ayatana AppIndicator and D-Bus development packages.
+Requirements: Rust (stable). On Linux the tray icon needs a StatusNotifier host (KDE, most desktops; on GNOME the AppIndicator extension, which Ubuntu ships).
 
 ```sh
 cargo test

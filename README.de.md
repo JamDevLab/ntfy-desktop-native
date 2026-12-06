@@ -37,7 +37,7 @@ Noch kein Release. Unter [Entwicklung](#entwicklung) steht, wie du selbst baust.
 
 ## Entwicklung
 
-Voraussetzungen: Rust (stable). Unter Linux zusätzlich die Entwicklungspakete für GTK 3, Ayatana AppIndicator und D-Bus.
+Voraussetzungen: Rust (stable). Unter Linux braucht das Tray-Symbol einen StatusNotifier-Host (KDE, die meisten Desktops; unter GNOME die AppIndicator-Erweiterung, die Ubuntu mitbringt).
 
 ```sh
 cargo test
