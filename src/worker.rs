@@ -4,7 +4,10 @@ use eframe::egui;
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::filter::{NotifySettings, should_notify};
-use ntfy_desktop_native::ntfy::{Action, Backoff, LineBuffer, Message, is_safe_link, retry_delay};
+use ntfy_desktop_native::ntfy::{
+    Action, Backoff, LineBuffer, Message, is_http_url, is_safe_link, retry_delay,
+};
+use ntfy_desktop_native::preview;
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -35,6 +38,11 @@ pub enum WorkerEvent {
         label: String,
         result: Result<(), String>,
     },
+    /// Result of a `UiCommand::FetchImage`: width, height and RGBA pixels.
+    Image {
+        url: String,
+        result: Result<(usize, usize, Vec<u8>), String>,
+    },
 }
 
 pub enum UiCommand {
@@ -49,6 +57,8 @@ pub enum UiCommand {
     },
     /// The user clicked an `http` action button.
     Http(Action),
+    /// Download and decode an image attachment; `server` is the base URL it came from.
+    FetchImage { server: String, url: String },
 }
 
 /// (topic, text) of messages we sent and have not seen come back yet: no toast for those.
@@ -180,6 +190,10 @@ async fn run(
                     // Not in `tasks`, like publish. No login is sent: the URL is not our server.
                     tokio::spawn(http_action(action, client.clone(), ui.clone()));
                 }
+                Some(UiCommand::FetchImage { server, url }) => {
+                    let server = cfg.servers.iter().find(|s| s.url.trim() == server).cloned();
+                    tokio::spawn(fetch_image(server, url, client.clone(), ui.clone()));
+                }
                 None => return, // UI closed
             }
         }
@@ -305,6 +319,43 @@ async fn http_action(a: Action, client: reqwest::Client, ui: Ui) {
         label: a.label,
         result,
     });
+}
+
+/// Downloads an image attachment on request. The server login is sent only if the image is
+/// hosted on the server it came from (reqwest drops it again on a redirect to another host).
+async fn fetch_image(server: Option<Server>, url: String, client: reqwest::Client, ui: Ui) {
+    let result = async {
+        if !is_http_url(&url) {
+            return Err("not an http(s) link".to_string());
+        }
+        let mut req = client.get(&url).timeout(Duration::from_secs(30));
+        if let Some(s) = server.filter(|s| preview::same_host(&s.url, &url)) {
+            let (secret, _) = load_secret(&s.url).await;
+            req = with_auth(req, s.username.trim(), secret.as_deref());
+        }
+        let mut resp = req.send().await.map_err(|e| e.to_string())?;
+        resp = resp.error_for_status().map_err(|e| e.to_string())?;
+        let too_big = || "image too large".to_string();
+        if resp
+            .content_length()
+            .is_some_and(|n| n > preview::MAX_BYTES as u64)
+        {
+            return Err(too_big());
+        }
+        let mut bytes = Vec::new();
+        // The announced size can lie, so the limit is enforced while reading.
+        while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+            bytes.extend_from_slice(&chunk);
+            if bytes.len() > preview::MAX_BYTES {
+                return Err(too_big());
+            }
+        }
+        tokio::task::spawn_blocking(move || preview::decode(&bytes))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    .await;
+    ui.send(WorkerEvent::Image { url, result });
 }
 
 /// Runs one connection until it fails; returns why and the HTTP status, if any.

@@ -1862,6 +1862,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2357,6 +2359,7 @@ dependencies = [
  "embed-resource",
  "emojis",
  "epaint",
+ "image",
  "keyring",
  "notify-rust",
  "open",

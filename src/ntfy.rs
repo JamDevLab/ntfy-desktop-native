@@ -83,10 +83,7 @@ impl Action {
         let url = self.url.as_deref().unwrap_or("");
         match self.action.as_str() {
             "view" => is_safe_link(url),
-            "http" => {
-                let lower = url.trim_start().to_ascii_lowercase();
-                lower.starts_with("https://") || lower.starts_with("http://")
-            }
+            "http" => is_http_url(url),
             _ => false,
         }
     }
@@ -110,6 +107,12 @@ pub fn is_safe_link(url: &str) -> bool {
     ["https://", "http://", "mailto:"]
         .iter()
         .any(|p| lower.starts_with(p))
+}
+
+/// Only http(s): what the worker may request on its own.
+pub fn is_http_url(url: &str) -> bool {
+    let lower = url.trim_start().to_ascii_lowercase();
+    lower.starts_with("https://") || lower.starts_with("http://")
 }
 
 /// Longer lines are dropped; real ntfy messages are at most a few KB (attachments are links).

@@ -11,9 +11,9 @@ use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::markdown::{self, Block, Span};
-use ntfy_desktop_native::ntfy::{Action, Message, is_safe_link};
+use ntfy_desktop_native::ntfy::{is_http_url, is_safe_link};
 use ntfy_desktop_native::popup;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -23,6 +23,13 @@ use tokio::sync::mpsc::UnboundedSender;
 enum Tab {
     Messages,
     Settings,
+}
+
+/// An image preview the user asked for, by attachment URL.
+enum Preview {
+    Loading,
+    Ready(egui::TextureHandle),
+    Failed(String),
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -80,6 +87,8 @@ pub struct App {
     settings_tab: SettingsTab,
     topic_filter: Option<String>,
     search: String,
+    /// Dropped (textures freed) whenever the window hides.
+    previews: HashMap<String, Preview>,
     /// Last result of an `http` action button: label, error if it failed.
     action_result: Option<(String, Option<String>)>,
     /// Publish bar: index into `publish_targets()`, message text, pending flag, last error.
@@ -167,6 +176,7 @@ impl App {
             settings_tab: debug_tab.unwrap_or(SettingsTab::Server),
             topic_filter: None,
             search: String::new(),
+            previews: HashMap::new(),
             action_result: None,
             pub_target: 0,
             pub_text: String::new(),
@@ -318,6 +328,19 @@ impl eframe::App for App {
                 WorkerEvent::ActionDone { label, result } => {
                     self.action_result = Some((label, result.err()));
                 }
+                WorkerEvent::Image { url, result } => {
+                    // Unknown url: the window hid meanwhile and the request is no longer wanted.
+                    if let Some(slot) = self.previews.get_mut(&url) {
+                        *slot = match result {
+                            Ok((w, h, rgba)) => Preview::Ready(ctx.load_texture(
+                                &url,
+                                egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba),
+                                egui::TextureOptions::LINEAR,
+                            )),
+                            Err(e) => Preview::Failed(e),
+                        };
+                    }
+                }
                 WorkerEvent::Published(result) => {
                     self.pub_sending = false;
                     match result {
@@ -335,6 +358,7 @@ impl eframe::App for App {
         }
         if self.popup && self.was_focused && !focused {
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.previews.clear();
             self.hidden_at = Some(Instant::now());
         }
         self.was_focused = focused;
@@ -345,6 +369,7 @@ impl eframe::App for App {
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.previews.clear();
         }
     }
 
@@ -462,12 +487,11 @@ impl App {
             eprintln!("message cache: {e}");
         }
         let dark = ui.visuals().dark_mode;
-        let visible: Vec<&Message> = self
+        let visible: Vec<&Entry> = self
             .messages
             .iter()
-            .map(|e| &e.msg)
-            .filter(|m| self.topic_filter.as_ref().is_none_or(|f| *f == m.topic))
-            .filter(|m| m.matches(&self.search))
+            .filter(|e| self.topic_filter.as_ref().is_none_or(|f| *f == e.msg.topic))
+            .filter(|e| e.msg.matches(&self.search))
             .collect();
         if visible.is_empty() {
             ui.add_space(40.0);
@@ -495,13 +519,18 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
-                for msg in visible {
-                    fire = message_card(ui, msg, t, dark).or(fire.take());
+                for entry in visible {
+                    fire = message_card(ui, entry, &self.previews, t, dark).or(fire.take());
                 }
             });
-        if let Some(a) = fire {
-            self.action_result = None;
-            let _ = self.worker.send(UiCommand::Http(a)); // worker gone only on shutdown
+        if let Some(cmd) = fire {
+            match &cmd {
+                UiCommand::FetchImage { url, .. } => {
+                    self.previews.insert(url.clone(), Preview::Loading);
+                }
+                _ => self.action_result = None,
+            }
+            let _ = self.worker.send(cmd); // worker gone only on shutdown
         }
     }
 
@@ -862,8 +891,15 @@ fn card(ui: &mut egui::Ui, dark: bool, add: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(theme::GAP / 2.0);
 }
 
-/// Returns the `http` action button the user clicked, if any.
-fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) -> Option<Action> {
+/// Returns what the worker should do if the user clicked an `http` action or "show image".
+fn message_card(
+    ui: &mut egui::Ui,
+    entry: &Entry,
+    previews: &HashMap<String, Preview>,
+    t: &Strings,
+    dark: bool,
+) -> Option<UiCommand> {
+    let msg = &entry.msg;
     let mut fire = None;
     let (emojis, plain_tags) = split_tags(&msg.tags);
     card(ui, dark, |ui| {
@@ -932,11 +968,35 @@ fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) -> Op
                     if ui.button(&a.label).clicked() {
                         match (a.action.as_str(), a.url.as_deref()) {
                             ("view", Some(url)) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
-                            _ => fire = Some(a.clone()),
+                            _ => fire = Some(UiCommand::Http(a.clone())),
                         }
                     }
                 }
             });
+        }
+        if let Some(a) = &msg.attachment
+            && a.is_previewable()
+            && is_http_url(&a.url)
+        {
+            match previews.get(&a.url) {
+                None => {
+                    if ui.button(t.show_image).clicked() {
+                        fire = Some(UiCommand::FetchImage {
+                            server: entry.server.clone(),
+                            url: a.url.clone(),
+                        });
+                    }
+                }
+                Some(Preview::Loading) => {
+                    ui.label(RichText::new(t.image_loading).color(theme::muted(dark)));
+                }
+                Some(Preview::Ready(tex)) => {
+                    ui.add(egui::Image::new(tex).max_width(ui.available_width()));
+                }
+                Some(Preview::Failed(e)) => {
+                    ui.label(RichText::new(format!("{}: {e}", t.image_failed)).color(theme::BAD));
+                }
+            }
         }
         if let Some(a) = &msg.attachment
             && let Some(size) = a.size
