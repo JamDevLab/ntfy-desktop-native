@@ -13,6 +13,8 @@ pub struct Config {
     pub language: String,
     /// Borderless window that opens next to the tray icon and hides when it loses focus.
     pub popup: bool,
+    /// Start with the user session (hidden in the tray).
+    pub autostart: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -33,6 +35,7 @@ impl Default for Config {
             notify: NotifySettings::default(),
             language: "auto".into(),
             popup: false,
+            autostart: false,
         }
     }
 }
@@ -150,6 +153,7 @@ mod tests {
         let cfg: Config = toml::from_str(old).unwrap();
         assert_eq!(cfg.servers[0].username, "");
         assert!(!cfg.popup);
+        assert!(!cfg.autostart);
     }
 
     #[test]

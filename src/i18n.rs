@@ -40,6 +40,8 @@ pub struct Strings {
     pub popup_mode: &'static str,
     pub popup_hint: &'static str,
     pub restart_needed: &'static str,
+    pub autostart: &'static str,
+    pub autostart_failed: &'static str,
     pub source_code: &'static str,
 }
 
@@ -83,6 +85,8 @@ pub const EN: Strings = Strings {
     popup_mode: "Open as popup next to the tray icon",
     popup_hint: "Borderless window above the tray icon that hides when you click elsewhere",
     restart_needed: "Takes effect after restarting the app",
+    autostart: "Start with the system",
+    autostart_failed: "Could not change autostart",
     source_code: "Source code",
 };
 
@@ -126,6 +130,8 @@ pub const DE: Strings = Strings {
     popup_mode: "Als Popup am Tray-Symbol öffnen",
     popup_hint: "Rahmenloses Fenster über dem Tray-Symbol, das sich beim Klick daneben schließt",
     restart_needed: "Wird nach einem Neustart der App wirksam",
+    autostart: "Mit dem System starten",
+    autostart_failed: "Autostart konnte nicht geändert werden",
     source_code: "Quellcode",
 };
 

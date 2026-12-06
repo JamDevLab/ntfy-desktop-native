@@ -1,5 +1,6 @@
 //! The eframe app: message list, settings and glue between tray, worker and window.
 
+use crate::autostart;
 use crate::i18n::{self, Strings};
 use crate::secret;
 use crate::theme;
@@ -513,6 +514,7 @@ impl App {
 
                 ui.checkbox(&mut d.cfg.popup, t.popup_mode)
                     .on_hover_text(t.popup_hint);
+                ui.checkbox(&mut d.cfg.autostart, t.autostart);
                 if d.cfg.popup != self.popup {
                     ui.label(
                         RichText::new(t.restart_needed)
@@ -542,8 +544,12 @@ impl App {
                             errors.push(e);
                         }
                     }
+                    // Also on unchanged settings: repairs the entry if the exe was moved.
+                    let autostart = autostart::set(cfg.autostart);
                     self.apply_config(cfg);
-                    if errors.is_empty() {
+                    if let Err(e) = autostart {
+                        self.notice = Some(format!("{}: {e}", t.autostart_failed));
+                    } else if errors.is_empty() {
                         self.tab = Tab::Messages;
                     } else {
                         self.notice = Some(format!("{}: {}", t.secret_failed, errors.join("; ")));

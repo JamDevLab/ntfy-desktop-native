@@ -24,6 +24,7 @@ cargo build --release --target x86_64-pc-windows-gnu   # Windows exe via mingw-w
 - Binary (`src/main.rs` + modules), GUI and I/O:
   - `app.rs`: eframe app (message list, settings); `App::logic` also runs while hidden.
   - `worker.rs`: tokio thread, one task per server, toasts via notify-rust.
+  - `autostart.rs`: Run registry value (Windows) or XDG autostart file (Linux).
   - `secret.rs`: passwords/tokens in the OS credential store (keyring), never in the config file.
   - `tray.rs`, `instance.rs` (single instance via localhost port 47913), `i18n.rs` (EN/DE texts).
   - `theme.rs`: colors, spacing, radii and the emoji font; the only place for design values.
@@ -37,6 +38,7 @@ Threads: main thread owns eframe and the tray and never blocks on I/O. The worke
 - Message cache `messages.jsonl` in the OS data dir (`de.JamDevLab.ntfy-desktop-native`): JSON Lines, one `{"server": <url>, "msg": <ntfy message>}` per line, oldest first. Old versions' files must keep loading; broken lines are skipped.
 - Credential store entries: service `ntfy-desktop-native`, account = server URL without trailing slash. Changing this loses saved logins.
 - Windows AppUserModelID `JamDevLab.NtfyDesktopNative` (registry `HKCU\Software\Classes\AppUserModelId`, `src/winapp.rs`): toasts are grouped and named by it.
+- Autostart entries (`src/autostart.rs`): Windows `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `ntfy-desktop-native`, Linux `~/.config/autostart/ntfy-desktop-native.desktop`. Both start the exe with `--minimized`; renaming them leaves orphaned entries on users' machines.
 - Single-instance port 47913: changing it lets an old and a new version run side by side once.
 
 ## Domain rules

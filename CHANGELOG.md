@@ -15,6 +15,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - English and German interface.
 - Login with access token or username and password, stored in the system credential store.
 - Optional popup mode next to the tray icon.
+- Option to start with the system (hidden in the tray).
 - Message history survives restarts (last 500 messages); messages sent while the app was closed are fetched on start.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
