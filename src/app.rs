@@ -361,12 +361,27 @@ impl App {
             .collect();
         topics.sort_unstable();
         topics.dedup();
+        let no_topics = topics.is_empty();
         let mut cleared = false;
+        let mut toggle_mute = None;
         ui.horizontal_wrapped(|ui| {
-            if topics.len() > 1 {
+            if !topics.is_empty() {
                 ui.selectable_value(&mut self.topic_filter, None, t.all_topics);
                 for topic in &topics {
-                    ui.selectable_value(&mut self.topic_filter, Some(topic.to_string()), *topic);
+                    let muted = self.cfg.notify.muted_topics.iter().any(|m| m == topic);
+                    // Marker as text so mute state is not carried by color alone.
+                    let label = if muted {
+                        format!("🔕 {topic}")
+                    } else {
+                        topic.to_string()
+                    };
+                    ui.selectable_value(&mut self.topic_filter, Some(topic.to_string()), label)
+                        .context_menu(|ui| {
+                            if ui.button(if muted { t.unmute } else { t.mute }).clicked() {
+                                toggle_mute = Some(topic.to_string());
+                                ui.close();
+                            }
+                        });
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -376,6 +391,16 @@ impl App {
                 }
             });
         });
+        if let Some(topic) = toggle_mute {
+            let mut cfg = self.cfg.clone();
+            let muted = &mut cfg.notify.muted_topics;
+            if let Some(i) = muted.iter().position(|m| *m == topic) {
+                muted.remove(i);
+            } else {
+                muted.push(topic);
+            }
+            self.apply_config(cfg);
+        }
         if cleared && let Err(e) = self.cache.rewrite(&self.messages) {
             eprintln!("message cache: {e}");
         }
@@ -389,7 +414,7 @@ impl App {
         if visible.is_empty() {
             ui.add_space(40.0);
             ui.vertical_centered(|ui| {
-                let text = if topics.is_empty() {
+                let text = if no_topics {
                     t.empty_no_topics
                 } else {
                     t.empty

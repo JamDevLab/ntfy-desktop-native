@@ -23,7 +23,7 @@ Eine kleine Tray-App für [ntfy](https://ntfy.sh) unter Windows und Linux. Sie a
 - **Native Benachrichtigungen**: Windows-Toasts und Linux-Desktop-Benachrichtigungen (D-Bus).
 - **Tray zuerst**: Schließen des Fensters lässt die App im Tray weiterlaufen.
 - **Stabile Verbindung**: verbindet sich mit Backoff neu und holt nach dem Standby verpasste Nachrichten nach.
-- **Benachrichtigungsregeln**: Mindest-Priorität, Bitte nicht stören, stumme Topics und Ruhezeiten.
+- **Benachrichtigungsregeln**: Mindest-Priorität, Bitte nicht stören, stumme Topics (Rechtsklick auf ein Topic) und Ruhezeiten.
 - **Anmeldung**: Zugriffstoken oder Benutzername und Passwort; Geheimnisse liegen im Passwort-Tresor des Systems (Windows-Anmeldeinformationsverwaltung, Secret Service unter Linux), nie in der Konfigurationsdatei.
 - **Popup-Modus** (optional): ein rahmenloses Fenster öffnet sich direkt über dem Tray-Symbol und schließt sich beim Klick daneben.
 - **Mehrere Server**: ntfy.sh und eigene Server parallel, Topics filterbar.

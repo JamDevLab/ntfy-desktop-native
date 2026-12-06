@@ -20,5 +20,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Bell logo for the tray (grey when offline, red dot for unread), window, toasts and the Windows exe.
 - Configurable app name (window title, tray tooltip, toasts), applied after a restart.
 - Settings are split into Server, Notifications and General tabs; the Save button stays visible and nothing needs scrolling.
+- Mute notifications per topic: right-click a topic in the message list (muted topics show 🔕).
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
