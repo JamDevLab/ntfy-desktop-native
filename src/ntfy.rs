@@ -56,6 +56,17 @@ pub struct Attachment {
 
 /// Collects raw bytes from the `/json` stream and yields complete `message` events.
 /// HTTP chunks do not align with lines, so a line may arrive in several pieces.
+/// Only these links from messages may be opened; a `file:` or bare path could start a program.
+pub fn is_safe_link(url: &str) -> bool {
+    let lower = url.trim_start().to_ascii_lowercase();
+    ["https://", "http://", "mailto:"]
+        .iter()
+        .any(|p| lower.starts_with(p))
+}
+
+/// Longer lines are dropped; real ntfy messages are at most a few KB (attachments are links).
+const MAX_LINE: usize = 1024 * 1024;
+
 #[derive(Default)]
 pub struct LineBuffer {
     buf: Vec<u8>,
@@ -73,6 +84,9 @@ impl LineBuffer {
             {
                 out.push(msg);
             }
+        }
+        if self.buf.len() > MAX_LINE {
+            self.buf.clear(); // a server that never sends a newline must not eat all memory
         }
         out
     }
@@ -138,6 +152,15 @@ mod tests {
     }
 
     #[test]
+    fn drops_overlong_line_and_recovers() {
+        let mut lb = LineBuffer::default();
+        assert!(lb.push(&vec![b'x'; MAX_LINE + 1]).is_empty());
+        // The tail of the junk line ends here; the next line parses normally.
+        assert!(lb.push(b"junk\n").is_empty());
+        assert_eq!(lb.push(format!("{MSG}\n").as_bytes()).len(), 1);
+    }
+
+    #[test]
     fn parses_actions_and_attachment() {
         let line = r#"{"id":"x","time":1,"event":"message","topic":"t","priority":5,"actions":[{"action":"view","label":"Open","url":"https://a"}],"attachment":{"name":"log.txt","url":"https://f","type":"text/plain","size":42}}
 "#;
@@ -145,6 +168,16 @@ mod tests {
         assert_eq!(m.priority, 5);
         assert_eq!(m.actions[0].label, "Open");
         assert_eq!(m.attachment.as_ref().unwrap().size, Some(42));
+    }
+
+    #[test]
+    fn only_web_and_mail_links_are_safe() {
+        assert!(is_safe_link("https://example.com"));
+        assert!(is_safe_link("HTTP://example.com"));
+        assert!(is_safe_link("mailto:a@b.c"));
+        assert!(!is_safe_link("file:///C:/Windows/System32/calc.exe"));
+        assert!(!is_safe_link("C:\\evil.exe"));
+        assert!(!is_safe_link("javascript:alert(1)"));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 use crate::ntfy::Message;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NotifySettings {
     /// Lowest priority (1-5) that still shows a popup.
