@@ -14,6 +14,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Nachrichtenliste mit farbigen Emoji-Tags, Priorität, Links, Aktionen und Anhängen; Hell- und Dunkelmodus.
 - Oberfläche auf Deutsch und Englisch.
 - Anmeldung mit Zugriffstoken oder Benutzername und Passwort, gespeichert im Passwort-Tresor des Systems.
-- Optionaler Popup-Modus am Tray-Symbol.
+- Nachrichtenverlauf bleibt nach einem Neustart erhalten (letzte 500 Nachrichten); während die App geschlossen war gesendete Nachrichten werden beim Start nachgeladen.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

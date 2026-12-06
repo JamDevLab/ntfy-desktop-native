@@ -12,6 +12,7 @@ mod winapp;
 mod worker;
 
 use eframe::egui;
+use ntfy_desktop_native::cache::{self, Cache};
 use ntfy_desktop_native::config::Config;
 use std::path::PathBuf;
 
@@ -19,6 +20,12 @@ fn config_path() -> PathBuf {
     directories::ProjectDirs::from("de", "JamDevLab", "ntfy-desktop-native")
         .map(|d| d.config_dir().join("config.toml"))
         .unwrap_or_else(|| PathBuf::from("ntfy-desktop-native.toml")) // no home dir: next to the binary
+}
+
+fn cache_path() -> PathBuf {
+    directories::ProjectDirs::from("de", "JamDevLab", "ntfy-desktop-native")
+        .map(|d| d.data_dir().join("messages.jsonl"))
+        .unwrap_or_else(|| PathBuf::from("ntfy-desktop-native-messages.jsonl"))
 }
 
 fn main() -> eframe::Result {
@@ -84,10 +91,14 @@ fn main() -> eframe::Result {
                 instance::listen(l, tray_tx, cc.egui_ctx.clone());
             }
             let (ev_tx, events) = std::sync::mpsc::channel();
-            let worker = worker::spawn(cfg.clone(), ev_tx, cc.egui_ctx.clone());
+            let (cache, messages) = Cache::open(cache_path());
+            let since = cache::newest_ids(&messages);
+            let worker = worker::spawn(cfg.clone(), since, ev_tx, cc.egui_ctx.clone());
             Ok(Box::new(app::App::new(app::Parts {
                 cfg,
                 cfg_path,
+                cache,
+                messages,
                 notice,
                 worker,
                 events,

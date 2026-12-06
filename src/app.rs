@@ -6,6 +6,7 @@ use crate::theme;
 use crate::tray::{Status, Tray, TrayCmd};
 use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
+use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::ntfy::{Message, is_safe_link};
@@ -15,9 +16,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
-
-/// Messages kept in memory; older ones drop out.
-const MAX_MESSAGES: usize = 500;
 
 #[derive(PartialEq)]
 enum Tab {
@@ -71,7 +69,8 @@ pub struct App {
     t: &'static Strings,
     tab: Tab,
     topic_filter: Option<String>,
-    messages: VecDeque<Message>,
+    messages: VecDeque<Entry>,
+    cache: Cache,
     /// Per server: connected, last error.
     status: Vec<(bool, Option<String>)>,
     unread: bool,
@@ -96,6 +95,8 @@ pub struct App {
 pub struct Parts {
     pub cfg: Config,
     pub cfg_path: PathBuf,
+    pub cache: Cache,
+    pub messages: VecDeque<Entry>,
     pub notice: Option<String>,
     pub worker: UnboundedSender<UiCommand>,
     pub events: Receiver<WorkerEvent>,
@@ -121,7 +122,8 @@ impl App {
             cfg_path: p.cfg_path,
             notice: p.notice,
             topic_filter: None,
-            messages: VecDeque::new(),
+            messages: p.messages,
+            cache: p.cache,
             unread: false,
             worker: p.worker,
             events: p.events,
@@ -145,9 +147,18 @@ impl App {
         self.t = i18n::strings(&cfg.language);
         self.tray.set_dnd(cfg.notify.dnd);
         self.status = vec![(false, None); cfg.servers.len()];
-        let _ = self.worker.send(UiCommand::Apply(cfg.clone())); // worker gone only on shutdown
+        let _ = self.worker.send(UiCommand::Apply(
+            cfg.clone(),
+            cache::newest_ids(&self.messages),
+        )); // worker gone only on shutdown
         self.draft = Draft::from(&cfg);
         self.cfg = cfg;
+    }
+
+    fn rewrite_cache(&mut self) {
+        if let Err(e) = self.cache.rewrite(&self.messages) {
+            eprintln!("message cache: {e}");
+        }
     }
 
     fn show_window(&mut self, ctx: &egui::Context, icon: Option<popup::Rect>) {
@@ -232,9 +243,16 @@ impl eframe::App for App {
         let focused = ctx.input(|i| i.viewport().focused.unwrap_or(false));
         while let Ok(ev) = self.events.try_recv() {
             match ev {
-                WorkerEvent::Message(msg) => {
-                    self.messages.push_front(*msg);
+                WorkerEvent::Message { server, msg } => {
+                    let entry = Entry { server, msg: *msg };
+                    if let Err(e) = self.cache.append(&entry) {
+                        eprintln!("message cache: {e}");
+                    }
+                    self.messages.push_front(entry);
                     self.messages.truncate(MAX_MESSAGES);
+                    if self.cache.needs_compact() {
+                        self.rewrite_cache();
+                    }
                     self.unread |= !focused;
                 }
                 WorkerEvent::Status {
@@ -317,6 +335,7 @@ impl App {
             .collect();
         topics.sort_unstable();
         topics.dedup();
+        let mut cleared = false;
         ui.horizontal_wrapped(|ui| {
             if topics.len() > 1 {
                 ui.selectable_value(&mut self.topic_filter, None, t.all_topics);
@@ -327,13 +346,18 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if !self.messages.is_empty() && ui.button(t.clear).clicked() {
                     self.messages.clear();
+                    cleared = true;
                 }
             });
         });
+        if cleared && let Err(e) = self.cache.rewrite(&self.messages) {
+            eprintln!("message cache: {e}");
+        }
         let dark = ui.visuals().dark_mode;
         let visible: Vec<&Message> = self
             .messages
             .iter()
+            .map(|e| &e.msg)
             .filter(|m| self.topic_filter.as_ref().is_none_or(|f| *f == m.topic))
             .collect();
         if visible.is_empty() {

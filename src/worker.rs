@@ -5,6 +5,7 @@ use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::filter::{NotifySettings, should_notify};
 use ntfy_desktop_native::ntfy::{Backoff, LineBuffer, Message, is_safe_link, retry_delay};
+use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -14,7 +15,11 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 const READ_TIMEOUT: Duration = Duration::from_secs(100);
 
 pub enum WorkerEvent {
-    Message(Box<Message>),
+    Message {
+        /// Base URL of the server it came from.
+        server: String,
+        msg: Box<Message>,
+    },
     Status {
         server: usize,
         connected: bool,
@@ -25,8 +30,9 @@ pub enum WorkerEvent {
 }
 
 pub enum UiCommand {
-    /// Restart all subscriptions with new settings.
-    Apply(Config),
+    /// Restart all subscriptions with new settings; the map holds the newest known message id
+    /// per server URL, so the restart resumes from there.
+    Apply(Config, HashMap<String, String>),
 }
 
 /// Wraps the UI side of the channel and wakes the UI on every event.
@@ -45,6 +51,7 @@ impl Ui {
 
 pub fn spawn(
     cfg: Config,
+    since: HashMap<String, String>,
     tx: Sender<WorkerEvent>,
     ctx: egui::Context,
 ) -> UnboundedSender<UiCommand> {
@@ -59,13 +66,18 @@ pub fn spawn(
                 .expect(
                     "tokio runtime: only fails if the OS refuses timers/IO, nothing to recover",
                 );
-            rt.block_on(run(cfg, cmd_rx, ui));
+            rt.block_on(run(cfg, since, cmd_rx, ui));
         })
         .expect("spawning the worker thread failed");
     cmd_tx
 }
 
-async fn run(mut cfg: Config, mut cmd_rx: UnboundedReceiver<UiCommand>, ui: Ui) {
+async fn run(
+    mut cfg: Config,
+    mut since: HashMap<String, String>,
+    mut cmd_rx: UnboundedReceiver<UiCommand>,
+    ui: Ui,
+) {
     let client = match reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .user_agent(concat!("ntfy-desktop-native/", env!("CARGO_PKG_VERSION")))
@@ -86,6 +98,7 @@ async fn run(mut cfg: Config, mut cmd_rx: UnboundedReceiver<UiCommand>, ui: Ui) 
         for (i, server) in cfg.servers.iter().cloned().enumerate() {
             tasks.spawn(subscribe(
                 i,
+                since.get(&server.url).cloned(),
                 server,
                 cfg.notify.clone(),
                 client.clone(),
@@ -93,8 +106,9 @@ async fn run(mut cfg: Config, mut cmd_rx: UnboundedReceiver<UiCommand>, ui: Ui) 
             ));
         }
         match cmd_rx.recv().await {
-            Some(UiCommand::Apply(new)) => {
+            Some(UiCommand::Apply(new, ids)) => {
                 cfg = new;
+                since = ids;
                 tasks.abort_all();
             }
             None => return, // UI closed
@@ -104,12 +118,12 @@ async fn run(mut cfg: Config, mut cmd_rx: UnboundedReceiver<UiCommand>, ui: Ui) 
 
 async fn subscribe(
     idx: usize,
+    mut since: Option<String>,
     server: Server,
     notify: NotifySettings,
     client: reqwest::Client,
     ui: Ui,
 ) {
-    let mut since: Option<String> = None;
     let mut backoff = Backoff::default();
     // The credential store can block (D-Bus on Linux), so it is read off the async thread.
     let base = server.url.clone();
@@ -139,7 +153,16 @@ async fn subscribe(
                 req.basic_auth(user, Some(secret))
             };
         }
-        let (mut err, status) = stream_once(idx, req, &notify, &ui, &mut since, &mut backoff).await;
+        let (mut err, status) = stream_once(
+            idx,
+            &server.url,
+            req,
+            &notify,
+            &ui,
+            &mut since,
+            &mut backoff,
+        )
+        .await;
         if matches!(status, Some(401 | 403)) {
             err = format!("{err} ({login})");
         }
@@ -159,6 +182,7 @@ async fn subscribe(
 /// Runs one connection until it fails; returns why and the HTTP status, if any.
 async fn stream_once(
     idx: usize,
+    server: &str,
     req: reqwest::RequestBuilder,
     notify: &NotifySettings,
     ui: &Ui,
@@ -195,7 +219,10 @@ async fn stream_once(
             if should_notify(&msg, notify, local_minutes()) {
                 show_toast(&msg, ui.clone());
             }
-            ui.send(WorkerEvent::Message(Box::new(msg)));
+            ui.send(WorkerEvent::Message {
+                server: server.to_string(),
+                msg: Box::new(msg),
+            });
         }
     }
 }

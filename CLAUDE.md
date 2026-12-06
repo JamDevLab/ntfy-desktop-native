@@ -19,6 +19,7 @@ cargo build --release --target x86_64-pc-windows-gnu   # Windows exe via mingw-w
   - `filter.rs`: whether a message shows a popup (priority, DND, muted topics, quiet hours).
   - `emoji.rs`: ntfy tags to emojis.
   - `config.rs`: TOML settings (servers, topics, username, notification rules, language, popup).
+  - `cache.rs`: message history on disk (JSON Lines), loaded at start, trimmed to 500.
   - `popup.rs`: where the popup window goes relative to the tray icon.
 - Binary (`src/main.rs` + modules), GUI and I/O:
   - `app.rs`: eframe app (message list, settings); `App::logic` also runs while hidden.
@@ -33,6 +34,7 @@ Threads: main thread owns eframe and the tray and never blocks on I/O. The worke
 ## Must not break
 
 - Config file `config.toml` in the OS config dir (`de.JamDevLab.ntfy-desktop-native`) and its keys: changing them loses settings.
+- Message cache `messages.jsonl` in the OS data dir (`de.JamDevLab.ntfy-desktop-native`): JSON Lines, one `{"server": <url>, "msg": <ntfy message>}` per line, oldest first. Old versions' files must keep loading; broken lines are skipped.
 - Credential store entries: service `ntfy-desktop-native`, account = server URL without trailing slash. Changing this loses saved logins.
 - Windows AppUserModelID `JamDevLab.NtfyDesktopNative` (registry `HKCU\Software\Classes\AppUserModelId`, `src/winapp.rs`): toasts are grouped and named by it.
 - Single-instance port 47913: changing it lets an old and a new version run side by side once.
