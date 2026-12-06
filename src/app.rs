@@ -10,6 +10,7 @@ use eframe::egui::{self, RichText};
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
+use ntfy_desktop_native::markdown::{self, Block, Span};
 use ntfy_desktop_native::ntfy::{Action, Message, is_safe_link};
 use ntfy_desktop_native::popup;
 use std::collections::VecDeque;
@@ -883,7 +884,11 @@ fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) -> Op
             });
         });
         if let Some(text) = &msg.message {
-            ui.label(text);
+            if msg.content_type.as_deref() == Some("text/markdown") {
+                markdown_ui(ui, text);
+            } else {
+                ui.label(text);
+            }
         }
         ui.horizontal_wrapped(|ui| {
             let muted = theme::muted(dark);
@@ -949,6 +954,48 @@ fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) -> Op
         }
     });
     fire
+}
+
+/// Spans of one block as labels and links in a wrapping row, without gaps between them.
+fn spans_ui(ui: &mut egui::Ui, spans: &[Span], heading: bool) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for s in spans {
+            let mut text = RichText::new(&s.text);
+            if heading {
+                text = text.heading().strong();
+            }
+            if s.bold {
+                text = text.strong();
+            }
+            if s.italic {
+                text = text.italics();
+            }
+            if s.code {
+                text = text.code();
+            }
+            match &s.link {
+                Some(url) => ui.hyperlink_to(text, url).on_hover_text(url),
+                None => ui.label(text),
+            };
+        }
+    });
+}
+
+fn markdown_ui(ui: &mut egui::Ui, src: &str) {
+    ui.spacing_mut().item_spacing.y = 0.0; // lines of one message sit close together
+    for block in markdown::parse(src) {
+        match block {
+            Block::Heading(spans) => spans_ui(ui, &spans, true),
+            Block::Para(spans) => spans_ui(ui, &spans, false),
+            Block::Item { marker, spans } => {
+                ui.horizontal_top(|ui| {
+                    ui.label(marker);
+                    ui.vertical(|ui| spans_ui(ui, &spans, false));
+                });
+            }
+        }
+    }
 }
 
 fn format_time(unix: i64) -> String {

@@ -4,5 +4,6 @@ pub mod cache;
 pub mod config;
 pub mod emoji;
 pub mod filter;
+pub mod markdown;
 pub mod ntfy;
 pub mod popup;
