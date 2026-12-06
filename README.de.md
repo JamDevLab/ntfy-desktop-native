@@ -30,6 +30,7 @@ Eine kleine Tray-App für [ntfy](https://ntfy.sh) unter Windows und Linux. Sie a
 - **Farbige Emoji-Tags**: ntfy-Tags wie `warning` erscheinen als ⚠️, mit der Emoji-Schrift des Systems.
 - **Sichere Links**: Klick-URLs, Aktionen und Anhänge öffnen im Browser; nur `http`-, `https`- und `mailto`-Links werden geöffnet.
 - **Deutsch und Englisch**: folgt der Systemsprache oder lässt sich in den Einstellungen festlegen.
+- **Eigener App-Name**: Fenster, Tray-Tooltip und Toasts lassen sich in den Einstellungen umbenennen.
 - **Hell- und Dunkelmodus**: folgt dem System.
 
 ## Datenschutz

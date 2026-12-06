@@ -30,43 +30,67 @@ pub struct Tray {
     shown: (Status, bool),
 }
 
-const GREY: [u8; 3] = [0x8a, 0x8f, 0x8d];
 const RED: [u8; 3] = [0xd1, 0x3b, 0x3b];
-const ACCENT: [u8; 3] = [0x33, 0x85, 0x74];
 
-/// Filled circle in `color`; with `dot`, a red badge in the top right corner (unread messages).
-pub fn icon_rgba(size: u32, color: [u8; 3], dot: bool) -> Vec<u8> {
-    let s = size as f32;
-    let (r, dot_r, dot_c) = (s / 2.0, s * 0.22, s * 0.78);
-    let mut px = Vec::with_capacity((size * size * 4) as usize);
-    for y in 0..size {
-        for x in 0..size {
-            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-            let d = ((fx - r).powi(2) + (fy - r).powi(2)).sqrt();
-            let d_dot = ((fx - dot_c).powi(2) + (fy - (s - dot_c)).powi(2)).sqrt();
-            let (c, a) = if dot && d_dot < dot_r + 1.0 {
-                (RED, (dot_r - d_dot + 1.0).clamp(0.0, 1.0)) // 1px anti-aliased edge
-            } else {
-                (color, (r - d).clamp(0.0, 1.0))
-            };
-            px.extend_from_slice(&[c[0], c[1], c[2], (a * 255.0) as u8]);
+/// Logo PNGs rendered from docs/icon.svg by tools/make-icons.sh.
+pub const LOGO_32: &[u8] = include_bytes!("../assets/icon-32.png");
+pub const LOGO_64: &[u8] = include_bytes!("../assets/icon-64.png");
+
+/// Decodes an embedded RGBA PNG into (pixels, width, height).
+pub fn decode_png(bytes: &[u8]) -> (Vec<u8>, u32, u32) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .expect("embedded logo is a valid PNG");
+    let mut px = vec![
+        0;
+        reader
+            .output_buffer_size()
+            .expect("logo size fits in memory")
+    ];
+    let info = reader
+        .next_frame(&mut px)
+        .expect("embedded logo is a valid PNG");
+    px.truncate(info.buffer_size());
+    (px, info.width, info.height)
+}
+
+/// The logo; grey when `offline`, with a red badge in the top right corner when `dot` (unread).
+pub fn logo_rgba(png: &[u8], offline: bool, dot: bool) -> (Vec<u8>, u32) {
+    let (mut px, size, _) = decode_png(png);
+    if offline {
+        for p in px.as_chunks_mut::<4>().0 {
+            let l = ((p[0] as u32 * 3 + p[1] as u32 * 6 + p[2] as u32) / 10) as u8;
+            p[..3].fill(l);
         }
     }
-    px
+    if dot {
+        let s = size as f32;
+        let (dot_r, dot_c) = (s * 0.22, s * 0.78);
+        for (i, p) in px.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (fx, fy) = (
+                (i as u32 % size) as f32 + 0.5,
+                (i as u32 / size) as f32 + 0.5,
+            );
+            let d = ((fx - dot_c).powi(2) + (fy - (s - dot_c)).powi(2)).sqrt();
+            let a = (dot_r - d + 1.0).clamp(0.0, 1.0); // 1px anti-aliased edge
+            for k in 0..3 {
+                p[k] = (RED[k] as f32 * a + p[k] as f32 * (1.0 - a)) as u8;
+            }
+            p[3] = p[3].max((a * 255.0) as u8);
+        }
+    }
+    (px, size)
 }
 
 fn tray_icon(status: Status, unread: bool) -> Result<tray_icon::Icon, tray_icon::BadIcon> {
-    let color = if status == Status::Connected {
-        ACCENT
-    } else {
-        GREY
-    };
-    tray_icon::Icon::from_rgba(icon_rgba(32, color, unread), 32, 32)
+    let (px, size) = logo_rgba(LOGO_32, status != Status::Connected, unread);
+    tray_icon::Icon::from_rgba(px, size, size)
 }
 
 impl Tray {
     pub fn new(
         t: &Strings,
+        app_name: &str,
         dnd: bool,
         ctx: egui::Context,
     ) -> Result<(Self, mpsc::Sender<TrayCmd>, mpsc::Receiver<TrayCmd>), BoxError> {
@@ -111,7 +135,7 @@ impl Tray {
 
         let icon = TrayIconBuilder::new()
             .with_icon(tray_icon(Status::Idle, false)?)
-            .with_tooltip("ntfy-desktop-native")
+            .with_tooltip(app_name)
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
             .build()?;
@@ -139,5 +163,19 @@ impl Tray {
 
     pub fn set_dnd(&self, on: bool) {
         self.dnd.set_checked(on);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_is_grey_and_unread_adds_red_dot() {
+        let (grey, size) = logo_rgba(LOGO_32, true, false);
+        assert!(grey.chunks(4).all(|p| p[0] == p[1] && p[1] == p[2]));
+        let (dotted, _) = logo_rgba(LOGO_32, false, true);
+        let i = ((size as f32 * 0.22) as usize * size as usize + (size as f32 * 0.78) as usize) * 4;
+        assert_eq!(dotted[i..i + 3], RED);
     }
 }

@@ -40,6 +40,7 @@ pub enum UiCommand {
 struct Ui {
     tx: Sender<WorkerEvent>,
     ctx: egui::Context,
+    app_name: String,
 }
 
 impl Ui {
@@ -56,7 +57,11 @@ pub fn spawn(
     ctx: egui::Context,
 ) -> UnboundedSender<UiCommand> {
     let (cmd_tx, cmd_rx) = unbounded_channel();
-    let ui = Ui { tx, ctx };
+    let ui = Ui {
+        tx,
+        ctx,
+        app_name: cfg.app_name.clone(),
+    };
     std::thread::Builder::new()
         .name("ntfy-worker".into())
         .spawn(move || {
@@ -242,6 +247,7 @@ fn show_toast(msg: &Message, ui: Ui) {
     } else {
         format!("{emojis} {title}")
     };
+    let app_name = ui.app_name.clone();
     let body = msg.message.clone().unwrap_or_default();
     let click = msg.click.clone().filter(|u| is_safe_link(u));
     #[cfg(windows)]
@@ -255,7 +261,7 @@ fn show_toast(msg: &Message, ui: Ui) {
         let mut n = notify_rust::Notification::new();
         n.summary(&summary)
             .body(&body)
-            .appname("ntfy-desktop-native")
+            .appname(&app_name)
             .urgency(urgency);
         // Linux needs a "default" action to report body clicks; on Windows it would add a button.
         #[cfg(not(windows))]

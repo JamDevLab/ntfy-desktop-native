@@ -43,9 +43,6 @@ fn main() -> eframe::Result {
     let provider = rustls::crypto::ring::default_provider();
     let _ = provider.install_default(); // Err only if a provider is already installed
 
-    #[cfg(windows)]
-    winapp::register();
-
     let minimized = std::env::args().any(|a| a == "--minimized");
     let cfg_path = config_path();
     let (cfg, notice) = match Config::load(&cfg_path) {
@@ -56,16 +53,20 @@ fn main() -> eframe::Result {
         ),
     };
 
+    #[cfg(windows)]
+    winapp::register(&cfg.app_name);
+
     let popup = cfg.popup;
+    let (rgba, size) = tray::logo_rgba(tray::LOGO_64, false, false);
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("ntfy-desktop-native")
+        .with_title(&cfg.app_name)
         .with_app_id("ntfy-desktop-native")
         .with_inner_size([440.0, 640.0])
         .with_min_inner_size([340.0, 400.0])
         .with_icon(egui::IconData {
-            rgba: tray::icon_rgba(64, [0x33, 0x85, 0x74], false),
-            width: 64,
-            height: 64,
+            rgba,
+            width: size,
+            height: size,
         });
     if popup {
         // Borderless, no taskbar button, on top: opens next to the tray icon instead.
@@ -87,7 +88,8 @@ fn main() -> eframe::Result {
             theme::apply(&cc.egui_ctx);
             theme::load_emoji_font(&cc.egui_ctx);
             let t = i18n::strings(&cfg.language);
-            let (tray, tray_tx, tray_rx) = tray::Tray::new(t, cfg.notify.dnd, cc.egui_ctx.clone())?;
+            let (tray, tray_tx, tray_rx) =
+                tray::Tray::new(t, &cfg.app_name, cfg.notify.dnd, cc.egui_ctx.clone())?;
             if let Some(l) = listener {
                 instance::listen(l, tray_tx, cc.egui_ctx.clone());
             }

@@ -39,6 +39,8 @@ Threads: main thread owns eframe and the tray and never blocks on I/O. The worke
 - Credential store entries: service `ntfy-desktop-native`, account = server URL without trailing slash. Changing this loses saved logins.
 - Windows AppUserModelID `JamDevLab.NtfyDesktopNative` (registry `HKCU\Software\Classes\AppUserModelId`, `src/winapp.rs`): toasts are grouped and named by it.
 - Autostart entries (`src/autostart.rs`): Windows `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `ntfy-desktop-native`, Linux `~/.config/autostart/ntfy-desktop-native.desktop`. Both start the exe with `--minimized`; renaming them leaves orphaned entries on users' machines.
+- Icons: `docs/icon.svg` is the single source; `tools/make-icons.sh` regenerates `assets/icon-*.png` and `assets/icon.ico` (committed; embedded via `include_bytes!` and `build.rs` + `assets/app.rc` for the exe icon). Windows toasts read `IconUri` (PNG in the data dir, written by `src/winapp.rs`).
+- Config key `app_name` (default "ntfy Desktop") is display-only; the AUMID, config dir and binary name stay fixed.
 - Single-instance port 47913: changing it lets an old and a new version run side by side once.
 
 ## Domain rules

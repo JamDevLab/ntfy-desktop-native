@@ -1,5 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Placeholder icon from the playbook: replace with the real icon. -->
   <rect width="64" height="64" rx="14" fill="#338574"/>
-  <text x="32" y="43" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="30" font-weight="700" fill="#ffffff">n</text>
+  <g fill="#fff">
+    <circle cx="32" cy="11" r="3.5"/>
+    <path d="M32 13c-9.5 0-16 7-16 16v7l-5 7v3h42v-3l-5-7v-7c0-9-6.500-16-16-16z"/>
+    <circle cx="32" cy="52" r="5.500"/>
+  </g>
 </svg>

@@ -84,6 +84,8 @@ pub struct App {
     hide_frames: u8,
     /// Popup mode as of startup (window options can't change at runtime).
     popup: bool,
+    /// Name at startup; the window title and tray tooltip only change after a restart.
+    app_name: String,
     /// Last known tray icon position in physical pixels.
     tray_rect: Option<popup::Rect>,
     was_focused: bool,
@@ -119,6 +121,7 @@ impl App {
             } else {
                 Tab::Messages
             },
+            app_name: p.cfg.app_name.clone(),
             cfg: p.cfg,
             cfg_path: p.cfg_path,
             notice: p.notice,
@@ -512,6 +515,17 @@ impl App {
                         });
                 });
 
+                ui.horizontal(|ui| {
+                    ui.label(t.app_name);
+                    ui.text_edit_singleline(&mut d.cfg.app_name);
+                });
+                if d.cfg.app_name != self.app_name {
+                    ui.label(
+                        RichText::new(t.restart_needed)
+                            .small()
+                            .color(theme::muted(dark)),
+                    );
+                }
                 ui.checkbox(&mut d.cfg.popup, t.popup_mode)
                     .on_hover_text(t.popup_hint);
                 ui.checkbox(&mut d.cfg.autostart, t.autostart);

@@ -15,6 +15,8 @@ pub struct Config {
     pub popup: bool,
     /// Start with the user session (hidden in the tray).
     pub autostart: bool,
+    /// Shown in the window title, tray tooltip and toasts.
+    pub app_name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,6 +38,7 @@ impl Default for Config {
             language: "auto".into(),
             popup: false,
             autostart: false,
+            app_name: "ntfy Desktop".into(),
         }
     }
 }
@@ -154,6 +157,7 @@ mod tests {
         assert_eq!(cfg.servers[0].username, "");
         assert!(!cfg.popup);
         assert!(!cfg.autostart);
+        assert_eq!(cfg.app_name, "ntfy Desktop");
     }
 
     #[test]
