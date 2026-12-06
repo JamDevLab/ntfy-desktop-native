@@ -27,12 +27,20 @@ pub enum WorkerEvent {
     },
     /// The user clicked a toast without a click URL.
     ShowWindow,
+    /// Result of a `UiCommand::Publish`.
+    Published(Result<(), String>),
 }
 
 pub enum UiCommand {
     /// Restart all subscriptions with new settings; the map holds the newest known message id
     /// per server URL, so the restart resumes from there.
     Apply(Config, HashMap<String, String>),
+    /// Send `message` to `topic` on the server at index `server` of the applied config.
+    Publish {
+        server: usize,
+        topic: String,
+        message: String,
+    },
 }
 
 /// Wraps the UI side of the channel and wakes the UI on every event.
@@ -110,13 +118,35 @@ async fn run(
                 ui.clone(),
             ));
         }
-        match cmd_rx.recv().await {
-            Some(UiCommand::Apply(new, ids)) => {
-                cfg = new;
-                since = ids;
-                tasks.abort_all();
+        loop {
+            match cmd_rx.recv().await {
+                Some(UiCommand::Apply(new, ids)) => {
+                    cfg = new;
+                    since = ids;
+                    tasks.abort_all();
+                    break;
+                }
+                Some(UiCommand::Publish {
+                    server,
+                    topic,
+                    message,
+                }) => {
+                    // Not in `tasks`: a settings change must not cancel a message in flight.
+                    match cfg.servers.get(server) {
+                        Some(s) => {
+                            tokio::spawn(publish(
+                                s.clone(),
+                                topic,
+                                message,
+                                client.clone(),
+                                ui.clone(),
+                            ));
+                        }
+                        None => ui.send(WorkerEvent::Published(Err("unknown server".into()))),
+                    }
+                }
+                None => return, // UI closed
             }
-            None => return, // UI closed
         }
     }
 }
@@ -130,14 +160,7 @@ async fn subscribe(
     ui: Ui,
 ) {
     let mut backoff = Backoff::default();
-    // The credential store can block (D-Bus on Linux), so it is read off the async thread.
-    let base = server.url.clone();
-    let (secret, store_error) =
-        match tokio::task::spawn_blocking(move || crate::secret::load(&base)).await {
-            Ok(Ok(s)) => (s, None),
-            Ok(Err(e)) => (None, Some(e)),
-            Err(e) => (None, Some(e.to_string())),
-        };
+    let (secret, store_error) = load_secret(&server.url).await;
     let user = server.username.trim();
     // Shown with 401/403 so a wrong login can be told apart from a missing one.
     let login = match (&secret, &store_error) {
@@ -150,14 +173,7 @@ async fn subscribe(
         let Some(url) = server.stream_url(since.as_deref()) else {
             return; // no topics: nothing to do until settings change
         };
-        let mut req = client.get(url);
-        if let Some(secret) = &secret {
-            req = if user.is_empty() {
-                req.bearer_auth(secret)
-            } else {
-                req.basic_auth(user, Some(secret))
-            };
-        }
+        let req = with_auth(client.get(url), user, secret.as_deref());
         let (mut err, status) = stream_once(
             idx,
             &server.url,
@@ -182,6 +198,46 @@ async fn subscribe(
             None => return, // wait for new settings
         }
     }
+}
+
+/// The credential store can block (D-Bus on Linux), so it is read off the async thread.
+/// Returns the stored secret and, if reading failed, why.
+async fn load_secret(base: &str) -> (Option<String>, Option<String>) {
+    let base = base.to_string();
+    match tokio::task::spawn_blocking(move || crate::secret::load(&base)).await {
+        Ok(Ok(s)) => (s, None),
+        Ok(Err(e)) => (None, Some(e)),
+        Err(e) => (None, Some(e.to_string())),
+    }
+}
+
+/// Access token as bearer when there is no username, otherwise basic auth.
+fn with_auth(
+    req: reqwest::RequestBuilder,
+    user: &str,
+    secret: Option<&str>,
+) -> reqwest::RequestBuilder {
+    match secret {
+        Some(s) if user.is_empty() => req.bearer_auth(s),
+        Some(s) => req.basic_auth(user, Some(s)),
+        None => req,
+    }
+}
+
+/// POSTs the message body to `<server>/<topic>`; it comes back through the subscription.
+async fn publish(server: Server, topic: String, message: String, client: reqwest::Client, ui: Ui) {
+    let (secret, _) = load_secret(&server.url).await;
+    let url = format!("{}/{topic}", server.url.trim().trim_end_matches('/'));
+    let req = with_auth(client.post(url), server.username.trim(), secret.as_deref())
+        .timeout(Duration::from_secs(15))
+        .body(message);
+    let result = req
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map(drop)
+        .map_err(|e| e.to_string());
+    ui.send(WorkerEvent::Published(result));
 }
 
 /// Runs one connection until it fails; returns why and the HTTP status, if any.

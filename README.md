@@ -26,6 +26,7 @@ A small tray app for [ntfy](https://ntfy.sh) on Windows and Linux. It subscribes
 - **Notification rules**: minimum priority, do not disturb, muted topics (right-click a topic) and quiet hours.
 - **Login**: access token or username and password; secrets are kept in the system credential store (Windows Credential Manager, Secret Service on Linux), never in the config file.
 - **Popup mode** (optional): a borderless window opens right above the tray icon and hides when you click elsewhere.
+- **Send messages**: publish to any of your topics from the bottom bar of the message list.
 - **Multiple servers**: ntfy.sh and self-hosted servers side by side, topics filterable.
 - **Emoji tags in color**: ntfy tags like `warning` show as ⚠️, using the system emoji font.
 - **Safe links**: click URLs, actions and attachments open in the browser; only `http`, `https` and `mailto` links are opened.

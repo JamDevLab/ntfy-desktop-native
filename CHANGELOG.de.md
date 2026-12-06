@@ -20,5 +20,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Einstellbarer App-Name (Fenstertitel, Tray-Tooltip, Toasts), wirksam nach einem Neustart.
 - Einstellungen sind in die Reiter Server, Benachrichtigungen und Allgemein aufgeteilt; Speichern bleibt sichtbar und es muss nicht gescrollt werden.
 - Benachrichtigungen pro Topic stummschalten: Rechtsklick auf ein Topic in der Nachrichtenliste (stumme Topics zeigen 🔕).
+- Nachrichten aus der App senden: Topic-Auswahl, Nachrichtenfeld und Senden-Knopf unter der Nachrichtenliste; Fehler wie 401/403 erscheinen direkt dort.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

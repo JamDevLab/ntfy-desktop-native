@@ -78,6 +78,11 @@ pub struct App {
     tab: Tab,
     settings_tab: SettingsTab,
     topic_filter: Option<String>,
+    /// Publish bar: index into `publish_targets()`, message text, pending flag, last error.
+    pub_target: usize,
+    pub_text: String,
+    pub_sending: bool,
+    pub_error: Option<String>,
     messages: VecDeque<Entry>,
     cache: Cache,
     /// Per server: connected, last error.
@@ -129,6 +134,17 @@ impl App {
         };
         #[cfg(not(debug_assertions))]
         let debug_tab: Option<SettingsTab> = None;
+        // Dev only: NTFY_DEBUG_PUBLISH=topic:text sends one message to the first server at start.
+        #[cfg(debug_assertions)]
+        if let Ok(v) = std::env::var("NTFY_DEBUG_PUBLISH")
+            && let Some((topic, message)) = v.split_once(':')
+        {
+            let _ = p.worker.send(UiCommand::Publish {
+                server: 0,
+                topic: topic.into(),
+                message: message.into(),
+            });
+        }
         Self {
             t: i18n::strings(&p.cfg.language),
             draft: Draft::from(&p.cfg),
@@ -145,6 +161,10 @@ impl App {
             notice: p.notice,
             settings_tab: debug_tab.unwrap_or(SettingsTab::Server),
             topic_filter: None,
+            pub_target: 0,
+            pub_text: String::new(),
+            pub_sending: false,
+            pub_error: None,
             messages: p.messages,
             cache: p.cache,
             unread: false,
@@ -288,6 +308,16 @@ impl eframe::App for App {
                     }
                 }
                 WorkerEvent::ShowWindow => self.show_window(ctx, None),
+                WorkerEvent::Published(result) => {
+                    self.pub_sending = false;
+                    match result {
+                        Ok(()) => {
+                            self.pub_text.clear();
+                            self.pub_error = None;
+                        }
+                        Err(e) => self.pub_error = Some(e),
+                    }
+                }
             }
         }
         if focused {
@@ -339,8 +369,14 @@ impl eframe::App for App {
             });
             ui.add_space(theme::GAP / 2.0);
         });
-        if self.tab == Tab::Settings {
-            egui::Panel::bottom("save").show(ui, |ui| self.save_bar(ui));
+        match self.tab {
+            Tab::Settings => {
+                egui::Panel::bottom("save").show(ui, |ui| self.save_bar(ui));
+            }
+            Tab::Messages if !self.publish_targets().is_empty() => {
+                egui::Panel::bottom("publish").show(ui, |ui| self.publish_bar(ui));
+            }
+            Tab::Messages => {}
         }
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
             Tab::Messages => self.messages_ui(ui),
@@ -613,6 +649,84 @@ impl App {
                     });
                 }
             });
+    }
+
+    /// (server index, topic, label) for every configured topic; the label names the host
+    /// only when several servers are configured.
+    fn publish_targets(&self) -> Vec<(usize, String, String)> {
+        let several = self
+            .cfg
+            .servers
+            .iter()
+            .filter(|s| !s.topics.is_empty())
+            .count()
+            > 1;
+        let mut out = Vec::new();
+        for (i, s) in self.cfg.servers.iter().enumerate() {
+            let host = s
+                .url
+                .split("://")
+                .last()
+                .unwrap_or(&s.url)
+                .trim_end_matches('/');
+            for t in s.topics.iter().filter(|t| !t.is_empty()) {
+                let label = if several {
+                    format!("{t} @ {host}")
+                } else {
+                    t.clone()
+                };
+                out.push((i, t.clone(), label));
+            }
+        }
+        out
+    }
+
+    fn publish_bar(&mut self, ui: &mut egui::Ui) {
+        let t = self.t;
+        let targets = self.publish_targets();
+        let sel = self.pub_target.min(targets.len() - 1);
+        let mut send = false;
+        ui.add_space(theme::GAP / 2.0);
+        if let Some(e) = &self.pub_error {
+            ui.label(
+                RichText::new(format!("{}: {e}", t.send_failed))
+                    .small()
+                    .color(theme::BAD),
+            );
+        }
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("publish_topic")
+                .width(theme::PUBLISH_TOPIC_WIDTH)
+                .selected_text(&targets[sel].2)
+                .show_ui(ui, |ui| {
+                    for (i, (_, _, label)) in targets.iter().enumerate() {
+                        ui.selectable_value(&mut self.pub_target, i, label);
+                    }
+                });
+            let edit = ui.add(
+                egui::TextEdit::singleline(&mut self.pub_text)
+                    .hint_text(t.message_hint)
+                    .desired_width(ui.available_width() - theme::PUBLISH_BUTTON_WIDTH),
+            );
+            if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                send = true;
+                edit.request_focus();
+            }
+            send |= ui
+                .add_enabled(!self.pub_sending, egui::Button::new(t.send))
+                .clicked();
+        });
+        ui.add_space(theme::GAP / 2.0);
+        if send && !self.pub_sending && !self.pub_text.trim().is_empty() {
+            let (server, topic, _) = targets[sel].clone();
+            self.pub_sending = true;
+            self.pub_error = None;
+            let _ = self.worker.send(UiCommand::Publish {
+                server,
+                topic,
+                message: self.pub_text.clone(),
+            }); // worker gone only on shutdown
+        }
     }
 
     /// Save button and notice, pinned below the settings so every sub-tab shows them.

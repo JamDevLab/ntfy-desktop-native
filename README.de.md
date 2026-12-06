@@ -26,6 +26,7 @@ Eine kleine Tray-App für [ntfy](https://ntfy.sh) unter Windows und Linux. Sie a
 - **Benachrichtigungsregeln**: Mindest-Priorität, Bitte nicht stören, stumme Topics (Rechtsklick auf ein Topic) und Ruhezeiten.
 - **Anmeldung**: Zugriffstoken oder Benutzername und Passwort; Geheimnisse liegen im Passwort-Tresor des Systems (Windows-Anmeldeinformationsverwaltung, Secret Service unter Linux), nie in der Konfigurationsdatei.
 - **Popup-Modus** (optional): ein rahmenloses Fenster öffnet sich direkt über dem Tray-Symbol und schließt sich beim Klick daneben.
+- **Nachrichten senden**: an jedes deiner Topics senden, über die Leiste unter der Nachrichtenliste.
 - **Mehrere Server**: ntfy.sh und eigene Server parallel, Topics filterbar.
 - **Farbige Emoji-Tags**: ntfy-Tags wie `warning` erscheinen als ⚠️, mit der Emoji-Schrift des Systems.
 - **Sichere Links**: Klick-URLs, Aktionen und Anhänge öffnen im Browser; nur `http`-, `https`- und `mailto`-Links werden geöffnet.

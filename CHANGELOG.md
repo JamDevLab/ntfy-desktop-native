@@ -21,5 +21,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Configurable app name (window title, tray tooltip, toasts), applied after a restart.
 - Settings are split into Server, Notifications and General tabs; the Save button stays visible and nothing needs scrolling.
 - Mute notifications per topic: right-click a topic in the message list (muted topics show 🔕).
+- Send messages from the app: topic dropdown, message field and Send button below the message list; errors such as 401/403 show inline.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

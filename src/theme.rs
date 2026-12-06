@@ -11,6 +11,9 @@ pub const HIGH: Color32 = Color32::from_rgb(0xe0, 0x8a, 0x1e);
 pub const RADIUS: u8 = 10;
 pub const GAP: f32 = 8.0;
 pub const CARD_PAD: i8 = 12;
+pub const PUBLISH_TOPIC_WIDTH: f32 = 110.0;
+/// Room left for the send button next to the message field.
+pub const PUBLISH_BUTTON_WIDTH: f32 = 90.0;
 
 /// Card background per theme.
 pub fn card_fill(dark: bool) -> Color32 {
