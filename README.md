@@ -49,6 +49,14 @@ cargo test
 cargo build --release
 ```
 
+### Releasing
+
+1. Set `version` in `Cargo.toml`.
+2. Date the CHANGELOG entry: `## [Unreleased]` becomes `## [X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md` (and `CHANGELOG.de.md`).
+3. Commit `Release X.Y.Z`, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The tag starts `.github/workflows/release.yml`, which builds the Windows and Linux binaries and creates the GitHub release with checksums.
+
 ## Contributing
 
 Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Please report security issues privately as described in [SECURITY.md](SECURITY.md).
