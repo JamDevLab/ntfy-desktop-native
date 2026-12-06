@@ -10,7 +10,7 @@ use eframe::egui::{self, RichText};
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
-use ntfy_desktop_native::ntfy::{Message, is_safe_link};
+use ntfy_desktop_native::ntfy::{Action, Message, is_safe_link};
 use ntfy_desktop_native::popup;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -79,6 +79,8 @@ pub struct App {
     settings_tab: SettingsTab,
     topic_filter: Option<String>,
     search: String,
+    /// Last result of an `http` action button: label, error if it failed.
+    action_result: Option<(String, Option<String>)>,
     /// Publish bar: index into `publish_targets()`, message text, pending flag, last error.
     pub_target: usize,
     pub_text: String,
@@ -164,6 +166,7 @@ impl App {
             settings_tab: debug_tab.unwrap_or(SettingsTab::Server),
             topic_filter: None,
             search: String::new(),
+            action_result: None,
             pub_target: 0,
             pub_text: String::new(),
             pub_sending: false,
@@ -311,6 +314,9 @@ impl eframe::App for App {
                     }
                 }
                 WorkerEvent::ShowWindow => self.show_window(ctx, None),
+                WorkerEvent::ActionDone { label, result } => {
+                    self.action_result = Some((label, result.err()));
+                }
                 WorkerEvent::Published(result) => {
                     self.pub_sending = false;
                     match result {
@@ -474,13 +480,28 @@ impl App {
             });
             return;
         }
+        if let Some((label, err)) = &self.action_result {
+            match err {
+                None => {
+                    ui.label(RichText::new(format!("{label}: {}", t.action_done)).color(theme::OK))
+                }
+                Some(e) => ui.label(
+                    RichText::new(format!("{label}: {} ({e})", t.action_failed)).color(theme::BAD),
+                ),
+            };
+        }
+        let mut fire = None;
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
                 for msg in visible {
-                    message_card(ui, msg, t, dark);
+                    fire = message_card(ui, msg, t, dark).or(fire.take());
                 }
             });
+        if let Some(a) = fire {
+            self.action_result = None;
+            let _ = self.worker.send(UiCommand::Http(a)); // worker gone only on shutdown
+        }
     }
 
     fn settings_ui(&mut self, ui: &mut egui::Ui) {
@@ -840,7 +861,9 @@ fn card(ui: &mut egui::Ui, dark: bool, add: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(theme::GAP / 2.0);
 }
 
-fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) {
+/// Returns the `http` action button the user clicked, if any.
+fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) -> Option<Action> {
+    let mut fire = None;
     let (emojis, plain_tags) = split_tags(&msg.tags);
     card(ui, dark, |ui| {
         ui.horizontal(|ui| {
@@ -883,12 +906,6 @@ fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) {
             .iter()
             .map(|u| ("↗", u.as_str()))
             .chain(
-                msg.actions
-                    .iter()
-                    .filter(|a| a.action == "view")
-                    .filter_map(|a| Some((a.label.as_str(), a.url.as_deref()?))),
-            )
-            .chain(
                 msg.attachment
                     .iter()
                     .map(|a| (a.name.as_str(), a.url.as_str())),
@@ -900,6 +917,19 @@ fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) {
                 for (label, url) in links {
                     let text = if label == "↗" { url } else { label };
                     ui.hyperlink_to(text, url).on_hover_text(url);
+                }
+            });
+        }
+        let buttons = msg.buttons();
+        if !buttons.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                for a in buttons {
+                    if ui.button(&a.label).clicked() {
+                        match (a.action.as_str(), a.url.as_deref()) {
+                            ("view", Some(url)) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
+                            _ => fire = Some(a.clone()),
+                        }
+                    }
                 }
             });
         }
@@ -918,6 +948,7 @@ fn message_card(ui: &mut egui::Ui, msg: &Message, t: &Strings, dark: bool) {
             );
         }
     });
+    fire
 }
 
 fn format_time(unix: i64) -> String {

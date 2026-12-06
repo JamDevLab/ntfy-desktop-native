@@ -2,6 +2,7 @@
 //! Spec: https://docs.ntfy.sh/subscribe/api/#json-message-format
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,6 +33,15 @@ pub struct Message {
 }
 
 impl Message {
+    /// Action buttons to show: ntfy allows three, of which we can use view and http.
+    pub fn buttons(&self) -> Vec<&Action> {
+        self.actions
+            .iter()
+            .take(3)
+            .filter(|a| a.is_usable())
+            .collect()
+    }
+
     /// Case-insensitive substring search over title, message and topic; empty query matches all.
     pub fn matches(&self, query: &str) -> bool {
         let q = query.trim().to_lowercase();
@@ -57,6 +67,29 @@ pub struct Action {
     pub label: String,
     #[serde(default)]
     pub url: Option<String>,
+    /// `http` action only; ntfy defaults to POST.
+    #[serde(default)]
+    pub method: Option<String>,
+    #[serde(default)]
+    pub headers: BTreeMap<String, String>,
+    #[serde(default)]
+    pub body: Option<String>,
+}
+
+impl Action {
+    /// A button we can honor: `view` with a safe link, or `http` with an http(s) URL.
+    /// `broadcast` is Android-only and `copy` is not supported.
+    pub fn is_usable(&self) -> bool {
+        let url = self.url.as_deref().unwrap_or("");
+        match self.action.as_str() {
+            "view" => is_safe_link(url),
+            "http" => {
+                let lower = url.trim_start().to_ascii_lowercase();
+                lower.starts_with("https://") || lower.starts_with("http://")
+            }
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -208,6 +241,18 @@ mod tests {
         assert!(m.matches(" SDA1 "));
         assert!(m.matches("alert"));
         assert!(!m.matches("backup"));
+    }
+
+    #[test]
+    fn buttons_keep_usable_actions_within_the_first_three() {
+        let line = r#"{"id":"x","time":1,"event":"message","topic":"t","actions":[{"action":"broadcast","label":"B"},{"action":"view","label":"V","url":"file:///etc/passwd"},{"action":"http","label":"H","url":"https://a/x","method":"PUT","headers":{"X":"1"},"body":"hi"},{"action":"view","label":"late","url":"https://a"}]}
+"#;
+        let m = &LineBuffer::default().push(line.as_bytes())[0];
+        let b = m.buttons();
+        assert_eq!(b.len(), 1); // the fourth is cut off, broadcast and unsafe view are dropped
+        assert_eq!(b[0].method.as_deref(), Some("PUT"));
+        assert_eq!(b[0].headers["X"], "1");
+        assert_eq!(b[0].body.as_deref(), Some("hi"));
     }
 
     #[test]

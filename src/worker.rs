@@ -4,7 +4,7 @@ use eframe::egui;
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::filter::{NotifySettings, should_notify};
-use ntfy_desktop_native::ntfy::{Backoff, LineBuffer, Message, is_safe_link, retry_delay};
+use ntfy_desktop_native::ntfy::{Action, Backoff, LineBuffer, Message, is_safe_link, retry_delay};
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -30,6 +30,11 @@ pub enum WorkerEvent {
     ShowWindow,
     /// Result of a `UiCommand::Publish`.
     Published(Result<(), String>),
+    /// Result of a `UiCommand::Http`, with the button label.
+    ActionDone {
+        label: String,
+        result: Result<(), String>,
+    },
 }
 
 pub enum UiCommand {
@@ -42,6 +47,8 @@ pub enum UiCommand {
         topic: String,
         message: String,
     },
+    /// The user clicked an `http` action button.
+    Http(Action),
 }
 
 /// (topic, text) of messages we sent and have not seen come back yet: no toast for those.
@@ -68,6 +75,8 @@ struct Ui {
     #[cfg(not(windows))]
     app_name: String,
     sent: Sent,
+    /// For toast buttons: they run on their own thread and hand `http` actions back to the worker.
+    cmd: UnboundedSender<UiCommand>,
 }
 
 impl Ui {
@@ -85,6 +94,7 @@ pub fn spawn(
 ) -> UnboundedSender<UiCommand> {
     let (cmd_tx, cmd_rx) = unbounded_channel();
     let ui = Ui {
+        cmd: cmd_tx.clone(),
         tx,
         ctx,
         #[cfg(not(windows))]
@@ -165,6 +175,10 @@ async fn run(
                         }
                         None => ui.send(WorkerEvent::Published(Err("unknown server".into()))),
                     }
+                }
+                Some(UiCommand::Http(action)) => {
+                    // Not in `tasks`, like publish. No login is sent: the URL is not our server.
+                    tokio::spawn(http_action(action, client.clone(), ui.clone()));
                 }
                 None => return, // UI closed
             }
@@ -269,6 +283,30 @@ async fn publish(server: Server, topic: String, message: String, client: reqwest
     ui.send(WorkerEvent::Published(result));
 }
 
+/// Sends the request of an `http` action button, only ever called after an explicit click.
+async fn http_action(a: Action, client: reqwest::Client, ui: Ui) {
+    let result = async {
+        let method = a.method.as_deref().unwrap_or("POST").to_ascii_uppercase();
+        let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
+        let mut req = client
+            .request(method, a.url.as_deref().unwrap_or_default())
+            .timeout(Duration::from_secs(15));
+        for (k, v) in &a.headers {
+            req = req.header(k, v);
+        }
+        if let Some(body) = &a.body {
+            req = req.body(body.clone());
+        }
+        let resp = req.send().await.map_err(|e| e.to_string())?;
+        resp.error_for_status().map(drop).map_err(|e| e.to_string())
+    }
+    .await;
+    ui.send(WorkerEvent::ActionDone {
+        label: a.label,
+        result,
+    });
+}
+
 /// Runs one connection until it fails; returns why and the HTTP status, if any.
 async fn stream_once(
     idx: usize,
@@ -337,6 +375,7 @@ fn show_toast(msg: &Message, ui: Ui) {
     let priority = msg.priority;
     let body = msg.message.clone().unwrap_or_default();
     let click = msg.click.clone().filter(|u| is_safe_link(u));
+    let buttons: Vec<Action> = msg.buttons().into_iter().cloned().collect();
     // Own thread like on Linux: showing goes through COM, keep it off the async worker.
     #[cfg(windows)]
     std::thread::spawn(move || {
@@ -345,11 +384,18 @@ fn show_toast(msg: &Message, ui: Ui) {
             .title(&summary)
             .text1(&body)
             // Min priority stays silent like on Android.
-            .sound((priority != 1).then_some(Sound::Default))
-            .on_activated(move |_| {
-                on_click(&click, &ui);
-                Ok(())
-            });
+            .sound((priority != 1).then_some(Sound::Default));
+        for (i, a) in buttons.iter().enumerate() {
+            toast = toast.add_button(&a.label, &i.to_string());
+        }
+        toast = toast.on_activated(move |arg| {
+            // Buttons carry their index as argument; a click on the body carries none.
+            match arg.and_then(|a| a.parse::<usize>().ok()) {
+                Some(i) => on_button(buttons.get(i), &ui),
+                None => on_click(&click, &ui),
+            }
+            Ok(())
+        });
         if let Some(logo) = crate::winapp::logo_path() {
             toast = toast.icon(&logo, IconCrop::Square, "");
         }
@@ -374,15 +420,32 @@ fn show_toast(msg: &Message, ui: Ui) {
             .urgency(urgency)
             // Needed to report body clicks.
             .action("default", "Open");
+        for (i, a) in buttons.iter().enumerate() {
+            n.action(&i.to_string(), &a.label);
+        }
         match n.show() {
-            Ok(handle) => handle.wait_for_action(|action| {
-                if action != "__closed" {
-                    on_click(&click, &ui);
-                }
+            Ok(handle) => handle.wait_for_action(|action| match action {
+                "__closed" => {}
+                "default" => on_click(&click, &ui),
+                i => on_button(i.parse::<usize>().ok().and_then(|i| buttons.get(i)), &ui),
             }),
             Err(e) => eprintln!("notification failed: {e}"),
         }
     });
+}
+
+/// Toast button clicked: `view` opens the link (checked again), `http` goes to the worker.
+fn on_button(action: Option<&Action>, ui: &Ui) {
+    let Some(a) = action.filter(|a| a.is_usable()) else {
+        return;
+    };
+    if a.action == "http" {
+        let _ = ui.cmd.send(UiCommand::Http(a.clone())); // worker gone only on shutdown
+    } else if let Some(url) = &a.url
+        && let Err(e) = open::that(url)
+    {
+        eprintln!("cannot open {url}: {e}");
+    }
 }
 
 /// Toast clicked: open its click URL, or our window.
