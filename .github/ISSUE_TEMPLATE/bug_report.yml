@@ -1,0 +1,51 @@
+name: Fehler melden (Bug report)
+description: Etwas funktioniert nicht wie erwartet / Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sicherheitslücken bitte privat melden (siehe SECURITY.md). Keine echten Daten, Passwörter oder Tokens in Logs. / Please report security issues privately (see SECURITY.md). No real data, passwords or tokens in logs.
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert? (What happened?)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen (Steps to reproduce)
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Was hast du erwartet? (Expected behavior)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App-Version
+      description: "Steht unter Einstellungen → Über (Settings → About)"
+      placeholder: z. B. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Umgebung (Environment)
+      description: "Betriebssystem, Desktop-Umgebung, ntfy-Server (OS, desktop environment, ntfy server)"
+      placeholder: "z. B. Windows 11 24H2, Ubuntu 24.04 GNOME, ntfy.sh"
+    validations:
+      required: true
+  # Add project-specific fields here (dropdowns for modes, models, ...).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs oder Screenshots (optional)
+      render: shell

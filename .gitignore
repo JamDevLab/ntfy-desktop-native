@@ -1,0 +1,21 @@
+# Local tooling, notes and Claude Code settings
+.tools/
+.claude/
+.agents/
+.mcp.json
+PLAN.md
+private/
+
+# Rust build output
+target/
+
+# Secrets and local data
+.env
+
+# OS files (WSL copies from Windows)
+.DS_Store
+*:Zone.Identifier
+*.log
+
+# Node (social preview tool only)
+node_modules/

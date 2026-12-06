@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Placeholder icon from the playbook: replace with the real icon. -->
+  <rect width="64" height="64" rx="14" fill="#338574"/>
+  <text x="32" y="43" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="30" font-weight="700" fill="#ffffff">n</text>
+</svg>

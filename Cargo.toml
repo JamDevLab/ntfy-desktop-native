@@ -1,0 +1,19 @@
+[package]
+name = "ntfy-desktop-native"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Lightweight native ntfy desktop client for Windows and Linux"
+repository = "https://github.com/JamDevLab/ntfy-desktop-native"
+
+[dependencies]
+emojis = "0.9.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.156"
+
+[profile.release]
+strip = true
+lto = true
+opt-level = "z"
+codegen-units = 1
+panic = "abort"

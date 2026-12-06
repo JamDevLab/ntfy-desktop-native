@@ -1,0 +1,61 @@
+<div align="center">
+
+<img src="docs/icon.svg" width="96" alt="">
+
+# ntfy-desktop-native
+
+### Native ntfy notifications on your desktop
+
+**English** · [Deutsch](README.de.md)
+
+[![Release](https://img.shields.io/github/v/release/JamDevLab/ntfy-desktop-native)](https://github.com/JamDevLab/ntfy-desktop-native/releases/latest)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
+[![CI](https://github.com/JamDevLab/ntfy-desktop-native/actions/workflows/ci.yml/badge.svg)](https://github.com/JamDevLab/ntfy-desktop-native/actions/workflows/ci.yml)
+
+</div>
+
+A small tray app for [ntfy](https://ntfy.sh) on Windows and Linux. It subscribes to your topics on ntfy.sh or your own server, shows native desktop notifications and keeps a chat-style history. Written in Rust without a browser engine, so it stays light compared to Electron-based clients.
+
+> **Status:** early development, no release yet.
+
+## Features
+
+- **Native notifications**: Windows toasts and Linux desktop notifications (D-Bus).
+- **Tray first**: closing the window keeps it running in the tray.
+- **Reliable stream**: reconnects with backoff and fetches missed messages after standby.
+- **Notification rules**: minimum priority, do not disturb, muted topics and quiet hours.
+- **Emoji tags**: ntfy tags like `warning` show as ⚠️.
+- **Light and dark mode**: follows the system.
+
+## Privacy
+
+- No ads, no tracking, no analytics. The app only talks to the ntfy servers you configure.
+
+## Quick start
+
+There is no release yet. See [Development](#development) to build it yourself.
+
+## Development
+
+Requirements: Rust (stable). On Linux also the GTK 3, Ayatana AppIndicator and D-Bus development packages.
+
+```sh
+cargo test
+cargo build --release
+```
+
+## Contributing
+
+Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Please report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## AI assistance
+
+This project was developed with the help of AI tools (Claude by Anthropic). The maintainer set the requirements, made the design decisions and reviewed and tested the results. The code is covered by automated tests but has not been independently audited.
+
+## License
+
+ntfy-desktop-native is licensed under the [GNU Affero General Public License v3.0](LICENSE) or later (AGPL-3.0-or-later). Copyright (C) 2026 JamDevLab.
+
+### Trademarks
+
+ntfy is a project by Philipp C. Heckel. This project is an independent client and is not affiliated with the ntfy project.
