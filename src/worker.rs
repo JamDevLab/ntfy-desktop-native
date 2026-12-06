@@ -113,14 +113,19 @@ async fn subscribe(
     let mut backoff = Backoff::default();
     // The credential store can block (D-Bus on Linux), so it is read off the async thread.
     let base = server.url.clone();
-    let secret = match tokio::task::spawn_blocking(move || crate::secret::load(&base)).await {
-        Ok(Ok(s)) => s,
-        Ok(Err(e)) => {
-            // Without the secret the server answers 401, which the status line then shows.
-            eprintln!("credential store: {e}");
-            None
-        }
-        Err(_) => None,
+    let (secret, store_error) =
+        match tokio::task::spawn_blocking(move || crate::secret::load(&base)).await {
+            Ok(Ok(s)) => (s, None),
+            Ok(Err(e)) => (None, Some(e)),
+            Err(e) => (None, Some(e.to_string())),
+        };
+    let user = server.username.trim();
+    // Shown with 401/403 so a wrong login can be told apart from a missing one.
+    let login = match (&secret, &store_error) {
+        (_, Some(e)) => format!("credential store error: {e}"),
+        (None, None) => "no password or token saved for this server".to_string(),
+        (Some(_), None) if user.is_empty() => "sent access token".to_string(),
+        (Some(_), None) => format!("sent username \"{user}\" with password"),
     };
     loop {
         let Some(url) = server.stream_url(since.as_deref()) else {
@@ -128,13 +133,16 @@ async fn subscribe(
         };
         let mut req = client.get(url);
         if let Some(secret) = &secret {
-            req = if server.username.trim().is_empty() {
+            req = if user.is_empty() {
                 req.bearer_auth(secret)
             } else {
-                req.basic_auth(server.username.trim(), Some(secret))
+                req.basic_auth(user, Some(secret))
             };
         }
-        let err = stream_once(idx, req, &notify, &ui, &mut since, &mut backoff).await;
+        let mut err = stream_once(idx, req, &notify, &ui, &mut since, &mut backoff).await;
+        if err.contains("401") || err.contains("403") {
+            err = format!("{err} ({login})");
+        }
         ui.send(WorkerEvent::Status {
             server: idx,
             connected: false,

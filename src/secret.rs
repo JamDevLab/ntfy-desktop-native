@@ -18,7 +18,10 @@ pub fn load(url: &str) -> Result<Option<String>, String> {
 }
 
 pub fn store(url: &str, secret: &str) -> Result<(), String> {
-    entry(url)?.set_password(secret).map_err(|e| e.to_string())
+    // Pasted tokens often carry a trailing newline or space, which the server rejects.
+    entry(url)?
+        .set_password(secret.trim())
+        .map_err(|e| e.to_string())
 }
 
 pub fn delete(url: &str) -> Result<(), String> {
