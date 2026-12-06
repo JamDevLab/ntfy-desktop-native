@@ -1,0 +1,158 @@
+//! ntfy protocol: message model, JSON stream parsing and reconnect backoff.
+//! Spec: https://docs.ntfy.sh/subscribe/api/#json-message-format
+
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    pub id: String,
+    /// Unix timestamp in seconds.
+    pub time: i64,
+    pub event: String,
+    pub topic: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub message: Option<String>,
+    /// 1 (min) to 5 (urgent); the server omits it for the default 3.
+    #[serde(default = "default_priority")]
+    pub priority: u8,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub click: Option<String>,
+    #[serde(default)]
+    pub actions: Vec<Action>,
+    #[serde(default)]
+    pub attachment: Option<Attachment>,
+    /// "text/markdown" when the sender asked for Markdown rendering.
+    #[serde(default)]
+    pub content_type: Option<String>,
+}
+
+fn default_priority() -> u8 {
+    3
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Action {
+    /// "view", "http" or "broadcast".
+    pub action: String,
+    pub label: String,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub name: String,
+    pub url: String,
+    #[serde(default, rename = "type")]
+    pub mime: Option<String>,
+    #[serde(default)]
+    pub size: Option<u64>,
+}
+
+/// Collects raw bytes from the `/json` stream and yields complete `message` events.
+/// HTTP chunks do not align with lines, so a line may arrive in several pieces.
+#[derive(Default)]
+pub struct LineBuffer {
+    buf: Vec<u8>,
+}
+
+impl LineBuffer {
+    pub fn push(&mut self, chunk: &[u8]) -> Vec<Message> {
+        self.buf.extend_from_slice(chunk);
+        let mut out = Vec::new();
+        while let Some(pos) = self.buf.iter().position(|&b| b == b'\n') {
+            let line: Vec<u8> = self.buf.drain(..=pos).collect();
+            // open/keepalive events and malformed lines are skipped on purpose.
+            if let Ok(msg) = serde_json::from_slice::<Message>(&line)
+                && msg.event == "message"
+            {
+                out.push(msg);
+            }
+        }
+        out
+    }
+}
+
+/// Reconnect delay: 1, 2, 4, 8, 16, 30, 30, ... seconds.
+#[derive(Default)]
+pub struct Backoff {
+    attempt: u32,
+}
+
+impl Backoff {
+    pub fn next_delay(&mut self) -> Duration {
+        let secs = 1u64.checked_shl(self.attempt).unwrap_or(u64::MAX).min(30);
+        self.attempt = self.attempt.saturating_add(1);
+        Duration::from_secs(secs)
+    }
+
+    /// Call once a connection is established.
+    pub fn reset(&mut self) {
+        self.attempt = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MSG: &str = r#"{"id":"abc","time":1700000000,"event":"message","topic":"alerts","message":"Disk full","tags":["warning"],"click":"https://example.com"}"#;
+
+    #[test]
+    fn parses_message_with_defaults() {
+        let msgs = LineBuffer::default().push(format!("{MSG}\n").as_bytes());
+        assert_eq!(msgs.len(), 1);
+        let m = &msgs[0];
+        assert_eq!(m.id, "abc");
+        assert_eq!(m.priority, 3);
+        assert_eq!(m.message.as_deref(), Some("Disk full"));
+        assert_eq!(m.click.as_deref(), Some("https://example.com"));
+    }
+
+    #[test]
+    fn joins_lines_split_across_chunks() {
+        let mut lb = LineBuffer::default();
+        let (a, b) = MSG.split_at(20);
+        assert!(lb.push(a.as_bytes()).is_empty());
+        assert!(lb.push(b.as_bytes()).is_empty());
+        assert_eq!(lb.push(b"\n").len(), 1);
+    }
+
+    #[test]
+    fn skips_open_keepalive_and_garbage() {
+        let input = concat!(
+            r#"{"id":"1","time":1,"event":"open","topic":"alerts"}"#,
+            "\n",
+            r#"{"id":"2","time":2,"event":"keepalive","topic":"alerts"}"#,
+            "\n",
+            "not json\n",
+        );
+        let mut lb = LineBuffer::default();
+        assert!(lb.push(input.as_bytes()).is_empty());
+        assert_eq!(lb.push(format!("{MSG}\n").as_bytes()).len(), 1);
+    }
+
+    #[test]
+    fn parses_actions_and_attachment() {
+        let line = r#"{"id":"x","time":1,"event":"message","topic":"t","priority":5,"actions":[{"action":"view","label":"Open","url":"https://a"}],"attachment":{"name":"log.txt","url":"https://f","type":"text/plain","size":42}}
+"#;
+        let m = &LineBuffer::default().push(line.as_bytes())[0];
+        assert_eq!(m.priority, 5);
+        assert_eq!(m.actions[0].label, "Open");
+        assert_eq!(m.attachment.as_ref().unwrap().size, Some(42));
+    }
+
+    #[test]
+    fn backoff_doubles_caps_and_resets() {
+        let mut b = Backoff::default();
+        let secs: Vec<u64> = (0..8).map(|_| b.next_delay().as_secs()).collect();
+        assert_eq!(secs, [1, 2, 4, 8, 16, 30, 30, 30]);
+        b.reset();
+        assert_eq!(b.next_delay().as_secs(), 1);
+    }
+}
