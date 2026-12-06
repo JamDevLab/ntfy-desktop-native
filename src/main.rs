@@ -7,6 +7,8 @@ mod instance;
 mod secret;
 mod theme;
 mod tray;
+#[cfg(windows)]
+mod winapp;
 mod worker;
 
 use eframe::egui;
@@ -32,6 +34,9 @@ fn main() -> eframe::Result {
     )]
     let provider = rustls::crypto::ring::default_provider();
     let _ = provider.install_default(); // Err only if a provider is already installed
+
+    #[cfg(windows)]
+    winapp::register();
 
     let minimized = std::env::args().any(|a| a == "--minimized");
     let cfg_path = config_path();

@@ -34,11 +34,13 @@ Threads: main thread owns eframe and the tray and never blocks on I/O. The worke
 
 - Config file `config.toml` in the OS config dir (`de.JamDevLab.ntfy-desktop-native`) and its keys: changing them loses settings.
 - Credential store entries: service `ntfy-desktop-native`, account = server URL without trailing slash. Changing this loses saved logins.
+- Windows AppUserModelID `JamDevLab.NtfyDesktopNative` (registry `HKCU\Software\Classes\AppUserModelId`, `src/winapp.rs`): toasts are grouped and named by it.
 - Single-instance port 47913: changing it lets an old and a new version run side by side once.
 
 ## Domain rules
 
 - ntfy subscribe API: `GET <server>/<topic1,topic2>/json?since=<last id>`, one JSON object per line; events `open`, `keepalive`, `message`. Priority is 1-5, missing means 3. Spec: https://docs.ntfy.sh/subscribe/api/
+- On 401/403 the worker stops retrying until settings change: ntfy rate-limits failed logins and answers 429 for minutes. On 429 it waits at least 60 s (`ntfy::retry_delay`).
 - Do not put a total `timeout()` on the streaming reqwest client; time out each chunk read instead, so dead connections after standby are detected.
 
 ## Exceptions to the playbook

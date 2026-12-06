@@ -111,6 +111,18 @@ impl Backoff {
     }
 }
 
+/// Wait before reconnecting after a failure with this HTTP status (None: network error).
+/// None means stop until the settings change.
+pub fn retry_delay(status: Option<u16>, backoff: &mut Backoff) -> Option<Duration> {
+    match status {
+        // A wrong login never fixes itself, and ntfy rate-limits failed logins (429 later).
+        Some(401 | 403) => None,
+        // Rate limited: ntfy refills its request budget slowly, so wait at least a minute.
+        Some(429) => Some(backoff.next_delay().max(Duration::from_secs(60))),
+        _ => Some(backoff.next_delay()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,6 +190,19 @@ mod tests {
         assert!(!is_safe_link("file:///C:/Windows/System32/calc.exe"));
         assert!(!is_safe_link("C:\\evil.exe"));
         assert!(!is_safe_link("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn retry_stops_on_bad_login_and_slows_on_rate_limit() {
+        let mut b = Backoff::default();
+        assert_eq!(retry_delay(Some(401), &mut b), None);
+        assert_eq!(retry_delay(Some(403), &mut b), None);
+        assert_eq!(
+            retry_delay(Some(429), &mut b),
+            Some(Duration::from_secs(60))
+        );
+        assert_eq!(retry_delay(None, &mut b), Some(Duration::from_secs(2)));
+        assert_eq!(retry_delay(Some(502), &mut b), Some(Duration::from_secs(4)));
     }
 
     #[test]

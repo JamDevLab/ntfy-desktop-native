@@ -4,7 +4,7 @@ use eframe::egui;
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::filter::{NotifySettings, should_notify};
-use ntfy_desktop_native::ntfy::{Backoff, LineBuffer, Message, is_safe_link};
+use ntfy_desktop_native::ntfy::{Backoff, LineBuffer, Message, is_safe_link, retry_delay};
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -139,20 +139,24 @@ async fn subscribe(
                 req.basic_auth(user, Some(secret))
             };
         }
-        let mut err = stream_once(idx, req, &notify, &ui, &mut since, &mut backoff).await;
-        if err.contains("401") || err.contains("403") {
+        let (mut err, status) = stream_once(idx, req, &notify, &ui, &mut since, &mut backoff).await;
+        if matches!(status, Some(401 | 403)) {
             err = format!("{err} ({login})");
         }
+        let delay = retry_delay(status, &mut backoff);
         ui.send(WorkerEvent::Status {
             server: idx,
             connected: false,
             error: Some(err),
         });
-        tokio::time::sleep(backoff.next_delay()).await;
+        match delay {
+            Some(d) => tokio::time::sleep(d).await,
+            None => return, // wait for new settings
+        }
     }
 }
 
-/// Runs one connection until it fails; returns why.
+/// Runs one connection until it fails; returns why and the HTTP status, if any.
 async fn stream_once(
     idx: usize,
     req: reqwest::RequestBuilder,
@@ -160,12 +164,12 @@ async fn stream_once(
     ui: &Ui,
     since: &mut Option<String>,
     backoff: &mut Backoff,
-) -> String {
+) -> (String, Option<u16>) {
     // 60 s margin for clock skew between us and the server.
     let connected_at = chrono::Utc::now().timestamp() - 60;
     let mut resp = match req.send().await.and_then(|r| r.error_for_status()) {
         Ok(r) => r,
-        Err(e) => return e.to_string(),
+        Err(e) => return (e.to_string(), e.status().map(|s| s.as_u16())),
     };
     backoff.reset();
     // A quiet topic has no message id yet; without this, a reconnect after standby would
@@ -181,9 +185,9 @@ async fn stream_once(
     let mut lines = LineBuffer::default();
     loop {
         let chunk = match tokio::time::timeout(READ_TIMEOUT, resp.chunk()).await {
-            Err(_) => return "no data from server (timeout)".into(),
-            Ok(Err(e)) => return e.to_string(),
-            Ok(Ok(None)) => return "server closed the connection".into(),
+            Err(_) => return ("no data from server (timeout)".into(), None),
+            Ok(Err(e)) => return (e.to_string(), None),
+            Ok(Ok(None)) => return ("server closed the connection".into(), None),
             Ok(Ok(Some(c))) => c,
         };
         for msg in lines.push(&chunk) {
@@ -213,6 +217,8 @@ fn show_toast(msg: &Message, ui: Ui) {
     };
     let body = msg.message.clone().unwrap_or_default();
     let click = msg.click.clone().filter(|u| is_safe_link(u));
+    #[cfg(windows)]
+    let silent = msg.priority == 1;
     let urgency = match msg.priority {
         5 => notify_rust::Urgency::Critical,
         1 | 2 => notify_rust::Urgency::Low,
@@ -227,6 +233,14 @@ fn show_toast(msg: &Message, ui: Ui) {
         // Linux needs a "default" action to report body clicks; on Windows it would add a button.
         #[cfg(not(windows))]
         n.action("default", "Open");
+        #[cfg(windows)]
+        {
+            n.app_id(crate::winapp::AUMID);
+            // Without a sound name Windows toasts are silent; min priority stays silent like on Android.
+            if !silent {
+                n.sound_name("Default");
+            }
+        }
         let handle = match n.show() {
             Ok(h) => h,
             Err(e) => {
