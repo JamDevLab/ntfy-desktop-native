@@ -493,7 +493,7 @@ fn on_button(action: Option<&Action>, ui: &Ui) {
     if a.action == "http" {
         let _ = ui.cmd.send(UiCommand::Http(a.clone())); // worker gone only on shutdown
     } else if let Some(url) = &a.url
-        && let Err(e) = open::that(url)
+        && let Err(e) = open::that(url.trim())
     {
         eprintln!("cannot open {url}: {e}");
     }

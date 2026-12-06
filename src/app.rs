@@ -1022,9 +1022,11 @@ fn message_card(
         if !buttons.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 for a in buttons {
-                    if ui.button(&a.label).clicked() {
-                        match (a.action.as_str(), a.url.as_deref()) {
-                            ("view", Some(url)) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
+                    // The target shows on hover: a label like "Open" could hide a request to any host.
+                    let target = a.url.as_deref().unwrap_or("").trim();
+                    if ui.button(&a.label).on_hover_text(target).clicked() {
+                        match a.action.as_str() {
+                            "view" => ui.ctx().open_url(egui::OpenUrl::new_tab(target)),
                             _ => fire = Some(UiCommand::Http(a.clone())),
                         }
                     }
