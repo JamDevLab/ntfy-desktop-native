@@ -38,7 +38,7 @@ impl Default for Config {
             language: "auto".into(),
             popup: false,
             autostart: false,
-            app_name: "ntfy Desktop".into(),
+            app_name: "ntfy Desktop Native".into(),
         }
     }
 }
@@ -157,7 +157,7 @@ mod tests {
         assert_eq!(cfg.servers[0].username, "");
         assert!(!cfg.popup);
         assert!(!cfg.autostart);
-        assert_eq!(cfg.app_name, "ntfy Desktop");
+        assert_eq!(cfg.app_name, "ntfy Desktop Native");
     }
 
     #[test]

@@ -7,6 +7,7 @@ use ntfy_desktop_native::filter::{NotifySettings, should_notify};
 use ntfy_desktop_native::ntfy::{Backoff, LineBuffer, Message, is_safe_link, retry_delay};
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
@@ -43,12 +44,30 @@ pub enum UiCommand {
     },
 }
 
+/// (topic, text) of messages we sent and have not seen come back yet: no toast for those.
+/// Filled before the POST, because the stream can deliver the message before the POST returns.
+type Sent = Arc<Mutex<Vec<(String, String)>>>;
+
+fn lock(sent: &Sent) -> std::sync::MutexGuard<'_, Vec<(String, String)>> {
+    sent.lock().unwrap_or_else(|e| e.into_inner()) // poisoned only by a panic, and we abort on panic
+}
+
+/// Removes the entry if `msg` is one we sent.
+fn take_sent(sent: &Sent, msg: &Message) -> bool {
+    let text = msg.message.as_deref().unwrap_or("").trim();
+    let mut sent = lock(sent);
+    let pos = sent.iter().position(|(t, m)| *t == msg.topic && m == text);
+    pos.map(|i| sent.remove(i)).is_some()
+}
+
 /// Wraps the UI side of the channel and wakes the UI on every event.
 #[derive(Clone)]
 struct Ui {
     tx: Sender<WorkerEvent>,
     ctx: egui::Context,
+    #[cfg(not(windows))]
     app_name: String,
+    sent: Sent,
 }
 
 impl Ui {
@@ -68,7 +87,9 @@ pub fn spawn(
     let ui = Ui {
         tx,
         ctx,
+        #[cfg(not(windows))]
         app_name: cfg.app_name.clone(),
+        sent: Sent::default(),
     };
     std::thread::Builder::new()
         .name("ntfy-worker".into())
@@ -227,6 +248,8 @@ fn with_auth(
 /// POSTs the message body to `<server>/<topic>`; it comes back through the subscription.
 async fn publish(server: Server, topic: String, message: String, client: reqwest::Client, ui: Ui) {
     let (secret, _) = load_secret(&server.url).await;
+    let entry = (topic.clone(), message.trim().to_string());
+    lock(&ui.sent).push(entry.clone());
     let url = format!("{}/{topic}", server.url.trim().trim_end_matches('/'));
     let req = with_auth(client.post(url), server.username.trim(), secret.as_deref())
         .timeout(Duration::from_secs(15))
@@ -237,6 +260,12 @@ async fn publish(server: Server, topic: String, message: String, client: reqwest
         .and_then(|r| r.error_for_status())
         .map(drop)
         .map_err(|e| e.to_string());
+    if result.is_err() {
+        let mut sent = lock(&ui.sent);
+        if let Some(i) = sent.iter().position(|e| *e == entry) {
+            sent.remove(i);
+        }
+    }
     ui.send(WorkerEvent::Published(result));
 }
 
@@ -277,7 +306,7 @@ async fn stream_once(
         };
         for msg in lines.push(&chunk) {
             *since = Some(msg.id.clone());
-            if should_notify(&msg, notify, local_minutes()) {
+            if !take_sent(&ui.sent, &msg) && should_notify(&msg, notify, local_minutes()) {
                 show_toast(&msg, ui.clone());
             }
             ui.send(WorkerEvent::Message {
@@ -303,59 +332,84 @@ fn show_toast(msg: &Message, ui: Ui) {
     } else {
         format!("{emojis} {title}")
     };
-    let app_name = ui.app_name.clone();
+    #[cfg(not(windows))]
+    let app_name = ui.app_name.clone(); // Windows takes the name from the registered AUMID
+    let priority = msg.priority;
     let body = msg.message.clone().unwrap_or_default();
     let click = msg.click.clone().filter(|u| is_safe_link(u));
+    // Own thread like on Linux: showing goes through COM, keep it off the async worker.
     #[cfg(windows)]
-    let silent = msg.priority == 1;
-    let urgency = match msg.priority {
-        5 => notify_rust::Urgency::Critical,
-        1 | 2 => notify_rust::Urgency::Low,
-        _ => notify_rust::Urgency::Normal,
-    };
     std::thread::spawn(move || {
+        use tauri_winrt_notification::{IconCrop, Sound, Toast};
+        let mut toast = Toast::new(crate::winapp::AUMID)
+            .title(&summary)
+            .text1(&body)
+            // Min priority stays silent like on Android.
+            .sound((priority != 1).then_some(Sound::Default))
+            .on_activated(move |_| {
+                on_click(&click, &ui);
+                Ok(())
+            });
+        if let Some(logo) = crate::winapp::logo_path() {
+            toast = toast.icon(&logo, IconCrop::Square, "");
+        }
+        if priority == 5 {
+            toast = toast.scenario(tauri_winrt_notification::Scenario::Reminder);
+        }
+        if let Err(e) = toast.show() {
+            eprintln!("notification failed: {e}");
+        }
+    });
+    #[cfg(not(windows))]
+    std::thread::spawn(move || {
+        let urgency = match priority {
+            5 => notify_rust::Urgency::Critical,
+            1 | 2 => notify_rust::Urgency::Low,
+            _ => notify_rust::Urgency::Normal,
+        };
         let mut n = notify_rust::Notification::new();
         n.summary(&summary)
             .body(&body)
             .appname(&app_name)
-            .urgency(urgency);
-        // Linux needs a "default" action to report body clicks; on Windows it would add a button.
-        #[cfg(not(windows))]
-        n.action("default", "Open");
-        #[cfg(windows)]
-        {
-            n.app_id(crate::winapp::AUMID);
-            // Without a sound name Windows toasts are silent; min priority stays silent like on Android.
-            if !silent {
-                n.sound_name("Default");
+            .urgency(urgency)
+            // Needed to report body clicks.
+            .action("default", "Open");
+        match n.show() {
+            Ok(handle) => handle.wait_for_action(|action| {
+                if action != "__closed" {
+                    on_click(&click, &ui);
+                }
+            }),
+            Err(e) => eprintln!("notification failed: {e}"),
+        }
+    });
+}
+
+/// Toast clicked: open its click URL, or our window.
+fn on_click(click: &Option<String>, ui: &Ui) {
+    match click {
+        Some(url) => {
+            if let Err(e) = open::that(url) {
+                eprintln!("cannot open {url}: {e}");
             }
         }
-        let handle = match n.show() {
-            Ok(h) => h,
-            Err(e) => {
-                eprintln!("notification failed: {e}");
-                return;
-            }
-        };
-        let on_click = move || match &click {
-            Some(url) => {
-                if let Err(e) = open::that(url) {
-                    eprintln!("cannot open {url}: {e}");
-                }
-            }
-            None => ui.send(WorkerEvent::ShowWindow),
-        };
-        #[cfg(windows)]
-        let _ = handle.wait_for_response(|r: &notify_rust::NotificationResponse| {
-            if !matches!(r, notify_rust::NotificationResponse::Closed(_)) {
-                on_click();
-            }
-        });
-        #[cfg(not(windows))]
-        handle.wait_for_action(|action| {
-            if action != "__closed" {
-                on_click();
-            }
-        });
-    });
+        None => ui.send(WorkerEvent::ShowWindow),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn own_message_is_taken_once() {
+        let sent = Sent::default();
+        lock(&sent).push(("alerts".into(), "hi".into()));
+        let msg: Message = serde_json::from_str(
+            r#"{"id":"1","time":1,"event":"message","topic":"alerts","message":"hi\n"}"#,
+        )
+        .unwrap();
+        assert!(take_sent(&sent, &msg));
+        assert!(!take_sent(&sent, &msg)); // a second, foreign "hi" toasts again
+    }
 }

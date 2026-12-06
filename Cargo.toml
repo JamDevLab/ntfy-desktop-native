@@ -14,7 +14,6 @@ egui = { version = "0.38", default-features = false, features = ["monochrome_emo
 emojis = "0.9.1"
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }  # color emoji fonts
 keyring = "4"
-notify-rust = "4.19.0"
 png = "0.18.1"  # decode the embedded logo
 open = "5.4.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
@@ -35,6 +34,11 @@ panic = "abort"
 
 [target."cfg(windows)".dependencies]
 winreg = "0.56.0"
+# Direct use for appLogoOverride (the logo inside the toast); notify-rust does not expose it.
+tauri-winrt-notification = "0.8.1"
+
+[target."cfg(not(windows))".dependencies]
+notify-rust = "4.19.0"
 
 [build-dependencies]
 embed-resource = "3"  # exe icon via windres/rc

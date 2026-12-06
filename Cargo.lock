@@ -2366,6 +2366,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sys-locale",
+ "tauri-winrt-notification",
  "tokio",
  "toml",
  "tray-icon",

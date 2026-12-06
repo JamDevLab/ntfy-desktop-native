@@ -5,14 +5,17 @@ pub const AUMID: &str = "JamDevLab.NtfyDesktopNative";
 
 const LOGO_256: &[u8] = include_bytes!("../assets/icon-256.png");
 
-/// Writes the logo PNG to the data dir (if missing or different) and returns its path for `IconUri`.
+/// Where `register` puts the logo PNG; used for `IconUri` and inside each toast.
+pub fn logo_path() -> Option<std::path::PathBuf> {
+    let dirs = directories::ProjectDirs::from("de", "JamDevLab", "ntfy-desktop-native")?;
+    Some(dirs.data_dir().join("icon.png"))
+}
+
+/// Writes the logo PNG (if missing or different) and returns its path.
 fn write_logo() -> Option<std::path::PathBuf> {
-    let dir = directories::ProjectDirs::from("de", "JamDevLab", "ntfy-desktop-native")?
-        .data_dir()
-        .to_path_buf();
-    let path = dir.join("icon.png");
+    let path = logo_path()?;
     if std::fs::read(&path).ok().as_deref() != Some(LOGO_256) {
-        std::fs::create_dir_all(&dir).ok()?;
+        std::fs::create_dir_all(path.parent()?).ok()?;
         std::fs::write(&path, LOGO_256).ok()?;
     }
     Some(path)

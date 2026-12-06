@@ -639,11 +639,10 @@ impl App {
                                 self.app_name,
                                 env!("CARGO_PKG_VERSION")
                             ))
-                            .small()
                             .color(theme::muted(dark)),
                         );
                         ui.hyperlink_to(
-                            RichText::new(t.source_code).small(),
+                            "ntfy-desktop-native",
                             "https://github.com/JamDevLab/ntfy-desktop-native",
                         );
                     });
@@ -758,7 +757,7 @@ impl App {
                 if let Err(e) = autostart {
                     self.notice = Some(format!("{}: {e}", t.autostart_failed));
                 } else if errors.is_empty() {
-                    self.tab = Tab::Messages;
+                    self.notice = Some(t.saved.to_string());
                 } else {
                     self.notice = Some(format!("{}: {}", t.secret_failed, errors.join("; ")));
                 }

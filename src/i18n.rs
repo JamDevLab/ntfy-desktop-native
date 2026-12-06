@@ -49,7 +49,6 @@ pub struct Strings {
     pub restart_needed: &'static str,
     pub autostart: &'static str,
     pub autostart_failed: &'static str,
-    pub source_code: &'static str,
 }
 
 pub const EN: Strings = Strings {
@@ -101,7 +100,6 @@ pub const EN: Strings = Strings {
     restart_needed: "Takes effect after restarting the app",
     autostart: "Start with the system",
     autostart_failed: "Could not change autostart",
-    source_code: "Source code",
 };
 
 pub const DE: Strings = Strings {
@@ -153,7 +151,6 @@ pub const DE: Strings = Strings {
     restart_needed: "Wird nach einem Neustart der App wirksam",
     autostart: "Mit dem System starten",
     autostart_failed: "Autostart konnte nicht geändert werden",
-    source_code: "Quellcode",
 };
 
 /// `setting`: "en", "de" or "auto" (system language).
