@@ -88,7 +88,8 @@ pub struct App {
     cache: Cache,
     /// Per server: connected, last error.
     status: Vec<(bool, Option<String>)>,
-    unread: bool,
+    /// Messages that arrived while the messages tab was not visible.
+    unread: usize,
     worker: UnboundedSender<UiCommand>,
     events: Receiver<WorkerEvent>,
     tray: Tray,
@@ -169,7 +170,7 @@ impl App {
             pub_error: None,
             messages: p.messages,
             cache: p.cache,
-            unread: false,
+            unread: 0,
             worker: p.worker,
             events: p.events,
             tray: p.tray,
@@ -298,7 +299,7 @@ impl eframe::App for App {
                     if self.cache.needs_compact() {
                         self.rewrite_cache();
                     }
-                    self.unread |= !focused;
+                    self.unread += usize::from(!(focused && self.tab == Tab::Messages));
                 }
                 WorkerEvent::Status {
                     server,
@@ -322,15 +323,16 @@ impl eframe::App for App {
                 }
             }
         }
-        if focused {
-            self.unread = false;
+        if focused && self.tab == Tab::Messages {
+            self.unread = 0;
         }
         if self.popup && self.was_focused && !focused {
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             self.hidden_at = Some(Instant::now());
         }
         self.was_focused = focused;
-        self.tray.set_state(self.overall_status(), self.unread);
+        self.tray
+            .set_state(self.overall_status(), self.unread, &self.app_name);
 
         // Close button hides to tray; only the tray menu quits.
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
@@ -346,10 +348,15 @@ impl eframe::App for App {
         egui::Panel::top("top").show(ui, |ui| {
             ui.add_space(theme::GAP);
             ui.horizontal(|ui| {
+                let label = if self.unread > 0 {
+                    format!("{} ({})", t.messages, self.unread)
+                } else {
+                    t.messages.to_string()
+                };
                 ui.selectable_value(
                     &mut self.tab,
                     Tab::Messages,
-                    RichText::new(t.messages).size(15.0),
+                    RichText::new(label).size(15.0),
                 );
                 ui.selectable_value(
                     &mut self.tab,

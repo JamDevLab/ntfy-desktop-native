@@ -27,7 +27,7 @@ pub enum Status {
 pub struct Tray {
     icon: TrayIcon,
     dnd: CheckMenuItem,
-    shown: (Status, bool),
+    shown: (Status, usize),
 }
 
 const RED: [u8; 3] = [0xd1, 0x3b, 0x3b];
@@ -143,22 +143,28 @@ impl Tray {
             Self {
                 icon,
                 dnd: dnd_item,
-                shown: (Status::Idle, false),
+                shown: (Status::Idle, 0),
             },
             out_tx,
             rx,
         ))
     }
 
-    /// Updates the icon only when something changed.
-    pub fn set_state(&mut self, status: Status, unread: bool) {
+    /// Updates icon and tooltip only when something changed.
+    pub fn set_state(&mut self, status: Status, unread: usize, app_name: &str) {
         if self.shown == (status, unread) {
             return;
         }
         self.shown = (status, unread);
-        if let Ok(icon) = tray_icon(status, unread) {
+        if let Ok(icon) = tray_icon(status, unread > 0) {
             let _ = self.icon.set_icon(Some(icon)); // a failed icon update is cosmetic
         }
+        let tip = if unread > 0 {
+            format!("{app_name} ({unread})")
+        } else {
+            app_name.to_string()
+        };
+        let _ = self.icon.set_tooltip(Some(tip)); // cosmetic as well
     }
 
     pub fn set_dnd(&self, on: bool) {
