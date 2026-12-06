@@ -17,6 +17,8 @@ enum TrayCmd {
 struct App {
     tray_rx: mpsc::Receiver<TrayCmd>,
     quitting: bool,
+    /// Frames left in which to force the window hidden (for `--minimized`).
+    hide_frames: u8,
     // Dropping the tray icon removes it, so the app keeps it alive.
     _tray: TrayIcon,
 }
@@ -24,6 +26,14 @@ struct App {
 impl eframe::App for App {
     // Runs even while the window is hidden, after any request_repaint().
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // eframe always shows the window after its first painted frame, ignoring
+        // `with_visible(false)`, so hide it again for the first few frames.
+        // shortcut: the window may flash for one frame, fine unless users complain.
+        if self.hide_frames > 0 {
+            self.hide_frames -= 1;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            ctx.request_repaint();
+        }
         while let Ok(cmd) = self.tray_rx.try_recv() {
             match cmd {
                 TrayCmd::Show => {
@@ -104,6 +114,7 @@ fn build_tray(
     let tray = TrayIconBuilder::new()
         .with_icon(tray_icon::Icon::from_rgba(icon_rgba(32), 32, 32)?)
         .with_tooltip("ntfy-desktop-native")
+        .with_menu_on_left_click(false)
         .with_menu(Box::new(menu))
         .build()?;
     Ok((tray, rx))
@@ -116,7 +127,6 @@ fn main() -> eframe::Result {
             .with_title("ntfy-desktop-native")
             .with_inner_size([420.0, 600.0])
             .with_min_inner_size([320.0, 400.0])
-            .with_visible(!minimized)
             .with_icon(egui::IconData {
                 rgba: icon_rgba(64),
                 width: 64,
@@ -128,11 +138,12 @@ fn main() -> eframe::Result {
         "ntfy-desktop-native",
         options,
         // Built here because Windows needs the tray on the thread that runs the event loop.
-        Box::new(|cc| {
+        Box::new(move |cc| {
             let (tray, tray_rx) = build_tray(cc.egui_ctx.clone())?;
             Ok(Box::new(App {
                 tray_rx,
                 quitting: false,
+                hide_frames: if minimized { 3 } else { 0 },
                 _tray: tray,
             }))
         }),
