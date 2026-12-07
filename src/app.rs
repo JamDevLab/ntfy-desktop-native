@@ -984,7 +984,7 @@ fn message_card(
             if msg.content_type.as_deref() == Some("text/markdown") {
                 markdown_ui(ui, text);
             } else {
-                ui.label(text);
+                plain_ui(ui, text);
             }
         }
         ui.horizontal_wrapped(|ui| {
@@ -1101,6 +1101,20 @@ fn spans_ui(ui: &mut egui::Ui, spans: &[Span], heading: bool) {
                 Some(url) => ui.hyperlink_to(text, url).on_hover_text(url),
                 None => ui.label(text),
             };
+        }
+    });
+}
+
+/// Plain message text with clickable bare URLs; without URLs it is one ordinary label.
+fn plain_ui(ui: &mut egui::Ui, text: &str) {
+    if !text.contains("http") || markdown::linkify(text).iter().all(|s| s.link.is_none()) {
+        ui.label(text);
+        return;
+    }
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for line in text.lines() {
+            spans_ui(ui, &markdown::linkify(line), false);
         }
     });
 }

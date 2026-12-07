@@ -123,18 +123,62 @@ fn special(r: &str) -> Option<(Span, usize)> {
     Some((span, n))
 }
 
+/// Splits plain text into text spans and spans for bare `http(s)://` URLs. A URL ends at
+/// whitespace; trailing `.,;:!?` and an unbalanced `)` are not part of it.
+pub fn linkify(text: &str) -> Vec<Span> {
+    let plain = |t: &str| Span {
+        text: t.into(),
+        ..Span::default()
+    };
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(start) = ["http://", "https://"]
+        .iter()
+        .filter_map(|p| rest.find(p))
+        .min()
+    {
+        let tail = &rest[start..];
+        let mut end = tail.find(char::is_whitespace).unwrap_or(tail.len());
+        loop {
+            let url = &tail[..end];
+            let unbalanced =
+                url.ends_with(')') && url.matches(')').count() > url.matches('(').count();
+            if unbalanced || url.ends_with(['.', ',', ';', ':', '!', '?']) {
+                end -= 1; // all trimmed chars are ASCII
+            } else {
+                break;
+            }
+        }
+        let url = &tail[..end];
+        let scheme = if url.starts_with("https://") { 8 } else { 7 };
+        if end > scheme && is_safe_link(url) {
+            if start > 0 {
+                out.push(plain(&rest[..start]));
+            }
+            out.push(Span {
+                link: Some(url.into()),
+                ..plain(url)
+            });
+            rest = &tail[end..];
+        } else {
+            // Bare scheme: keep it as text and look further.
+            out.push(plain(&rest[..start + scheme]));
+            rest = &tail[scheme..];
+        }
+    }
+    if !rest.is_empty() {
+        out.push(plain(rest));
+    }
+    out
+}
+
 fn inline(s: &str) -> Vec<Span> {
     let mut out = Vec::new();
     let mut plain = String::new();
     let mut rest = s;
     while let Some(c) = rest.chars().next() {
         if let Some((span, n)) = special(rest) {
-            if !plain.is_empty() {
-                out.push(Span {
-                    text: std::mem::take(&mut plain),
-                    ..Span::default()
-                });
-            }
+            out.extend(linkify(&std::mem::take(&mut plain)));
             out.push(span);
             rest = &rest[n..];
         } else {
@@ -142,18 +186,65 @@ fn inline(s: &str) -> Vec<Span> {
             rest = &rest[c.len_utf8()..];
         }
     }
-    if !plain.is_empty() {
-        out.push(Span {
-            text: plain,
-            ..Span::default()
-        });
-    }
+    out.extend(linkify(&plain));
     out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pieces(t: &str) -> Vec<(String, bool)> {
+        linkify(t)
+            .into_iter()
+            .map(|s| (s.text, s.link.is_some()))
+            .collect()
+    }
+
+    #[test]
+    fn linkify_trims_trailing_punctuation_and_unbalanced_paren() {
+        let p = |t: &str, l: bool| (t.to_string(), l);
+        assert_eq!(
+            pieces("see https://a.b/x?y=1, ok"),
+            [
+                p("see ", false),
+                p("https://a.b/x?y=1", true),
+                p(", ok", false)
+            ]
+        );
+        assert_eq!(
+            pieces("(http://a.b/c)."),
+            [p("(", false), p("http://a.b/c", true), p(").", false)]
+        );
+        assert_eq!(
+            pieces("https://w.org/A_(b)!"),
+            [p("https://w.org/A_(b)", true), p("!", false)]
+        );
+    }
+
+    #[test]
+    fn linkify_handles_multibyte_and_no_urls() {
+        assert_eq!(
+            pieces("nur Text äöü"),
+            [("nur Text äöü".to_string(), false)]
+        );
+        assert!(linkify("").is_empty());
+        let p = pieces("日本語 https://ä.de/ü。 ünï http:// x https://");
+        assert_eq!(p.iter().filter(|x| x.1).count(), 1);
+        assert_eq!(p[1], ("https://ä.de/ü。".to_string(), true));
+        assert_eq!(
+            p.iter().map(|x| x.0.as_str()).collect::<String>(),
+            "日本語 https://ä.de/ü。 ünï http:// x https://"
+        );
+    }
+
+    #[test]
+    fn markdown_plain_spans_get_links_but_labels_do_not() {
+        let s = spans("go http://a.b [x http://c.d](https://e.f)");
+        assert_eq!(s[1].link.as_deref(), Some("http://a.b"));
+        let label = s.iter().find(|x| x.text == "x http://c.d").unwrap();
+        assert_eq!(label.link.as_deref(), Some("https://e.f"));
+    }
 
     #[test]
     fn plain_text_drops_markup() {

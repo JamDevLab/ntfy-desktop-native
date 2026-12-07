@@ -32,5 +32,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Einzelne Nachricht löschen: Rechtsklick auf die Karte und Löschen wählen.
 - Esc versteckt das Fenster im Tray (außer ein Textfeld oder Menü ist offen).
 - Toasts zeigen Markdown-Nachrichten als reinen Text statt mit Markup.
+- Einfache Web-Adressen in Nachrichten sind anklickbar.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
