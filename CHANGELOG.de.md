@@ -31,6 +31,7 @@ Erstes Release, noch nicht veröffentlicht.
 - Nachhol-Zusammenfassung: Nachrichten, die im Standby oder bei geschlossener App verpasst wurden, erscheinen als ein Toast ("N neue Nachrichten während deiner Abwesenheit") statt als ein Toast pro Nachricht; im Verlauf bleiben alle.
 - Option "Priorität 5 immer anzeigen" (Einstellungen → Benachrichtigungen): dringende Nachrichten erscheinen trotz Nicht stören und Ruhezeiten; stummgeschaltete Topics bleiben stumm.
 - Einstellung für die Verlaufsgröße (Einstellungen → Darstellung): 50 bis 1000 Nachrichten, Standard 100.
+- Option `--data-path <Ordner>` für portable Nutzung: Konfiguration, Verlauf und Toast-Symbol liegen in diesem Ordner; „Jetzt neu starten“ behält sie.
 
 ### Sicherheit
 

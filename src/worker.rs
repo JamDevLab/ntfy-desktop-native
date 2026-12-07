@@ -705,7 +705,7 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
             }
             Ok(())
         });
-        if let Some(logo) = crate::winapp::logo_path() {
+        if let Some(logo) = crate::paths::logo_path() {
             toast = toast.icon(&logo, IconCrop::Square, "");
         }
         if priority == 5 {

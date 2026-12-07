@@ -5,6 +5,27 @@ use std::time::Duration;
 /// Marks a process started by "Restart now": it waits for the old instance to release the port.
 pub const FLAG: &str = "--restarted";
 
+/// Command line option: keep config, history and toast icon in this folder instead of the OS
+/// folders (portable use). The restart keeps it, because `args` only drops the two flags above.
+pub const DATA_PATH: &str = "--data-path";
+
+/// The folder given as `--data-path <dir>` or `--data-path=<dir>` (without the program name).
+/// A missing or empty value counts as not given.
+pub fn data_path(args: impl IntoIterator<Item = String>) -> Option<std::path::PathBuf> {
+    let mut args = args.into_iter();
+    while let Some(a) = args.next() {
+        let value = if a == DATA_PATH {
+            args.next()
+        } else {
+            a.strip_prefix("--data-path=").map(str::to_string)
+        };
+        if let Some(v) = value.filter(|v| !v.is_empty()) {
+            return Some(v.into());
+        }
+    }
+    None
+}
+
 /// Arguments (without the program name) for the new process: the same, but visible, and flagged.
 pub fn args(current: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut out: Vec<String> = current
@@ -40,6 +61,19 @@ mod tests {
             a(&["--minimized", "--foo", "--restarted"]),
             ["--foo", "--restarted"]
         );
+    }
+
+    #[test]
+    fn data_path_is_found_in_both_forms_and_survives_a_restart() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let p = |a: &[&str]| data_path(v(a));
+        assert_eq!(p(&["--data-path", "/x"]), Some("/x".into()));
+        assert_eq!(p(&["--minimized", "--data-path=/y"]), Some("/y".into()));
+        assert_eq!(p(&["--data-path"]), None);
+        assert_eq!(p(&["--data-path="]), None);
+        assert_eq!(p(&["--minimized"]), None);
+        let again = args(v(&["--data-path", "/x", "--minimized"]));
+        assert_eq!(data_path(again), Some("/x".into()));
     }
 
     #[test]

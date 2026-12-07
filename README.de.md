@@ -73,6 +73,8 @@ Es gibt auch eine einfache Linux-Binary, `ntfy-desktop-native-linux-x64`. Das Tr
 
 Danach öffnest du die Einstellungen, trägst Server und Topics ein und speicherst.
 
+**Portable Nutzung**: Mit `--data-path <Ordner>` starten (zum Beispiel `ntfy-desktop-native.exe --data-path .\data`), dann liegen `config.toml`, der Nachrichtenverlauf und das Toast-Symbol in diesem Ordner statt in deinem Benutzerprofil. „Jetzt neu starten“ behält die Option. Passwörter und Tokens landen weiterhin im Passwort-Tresor des Systems, und der Autostart-Eintrag enthält die Option nicht.
+
 ## Entwicklung
 
 Voraussetzungen: Rust (stable). Unter Linux braucht das Tray-Symbol einen StatusNotifier-Host (KDE, die meisten Desktops; unter GNOME die AppIndicator-Erweiterung, die Ubuntu mitbringt).

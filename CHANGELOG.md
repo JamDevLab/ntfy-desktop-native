@@ -31,6 +31,7 @@ First release, not published yet.
 - Catch-up summary: messages missed during standby or while the app was closed show as one toast ("N new messages while you were away") instead of one toast each; they all stay in the history.
 - Option "Always show priority 5" (Settings → Notifications): urgent messages pop up despite do not disturb and quiet hours; muted topics stay muted.
 - History size setting (Settings → Appearance): keep 50 to 1000 messages, default 100.
+- `--data-path <folder>` option for portable use: config, history and toast icon live in that folder; "Restart now" keeps it.
 
 ### Security
 

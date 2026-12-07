@@ -6,6 +6,7 @@ mod autostart;
 mod i18n;
 mod icon;
 mod instance;
+mod paths;
 mod secret;
 mod theme;
 mod tray;
@@ -17,19 +18,6 @@ use eframe::egui;
 use ntfy_desktop_native::cache::{self, Cache};
 use ntfy_desktop_native::config::{Config, DEFAULT_WINDOW, MIN_WINDOW, WindowGeom, WindowMode};
 use ntfy_desktop_native::restart;
-use std::path::PathBuf;
-
-fn config_path() -> PathBuf {
-    directories::ProjectDirs::from("de", "JamDevLab", "ntfy-desktop-native")
-        .map(|d| d.config_dir().join("config.toml"))
-        .unwrap_or_else(|| PathBuf::from("ntfy-desktop-native.toml")) // no home dir: next to the binary
-}
-
-fn cache_path() -> PathBuf {
-    directories::ProjectDirs::from("de", "JamDevLab", "ntfy-desktop-native")
-        .map(|d| d.data_dir().join("messages.jsonl"))
-        .unwrap_or_else(|| PathBuf::from("ntfy-desktop-native-messages.jsonl"))
-}
 
 fn main() -> eframe::Result {
     let restarted = std::env::args().any(|a| a == restart::FLAG);
@@ -47,7 +35,7 @@ fn main() -> eframe::Result {
     let _ = provider.install_default(); // Err only if a provider is already installed
 
     let minimized = std::env::args().any(|a| a == "--minimized");
-    let cfg_path = config_path();
+    let cfg_path = paths::config_path();
     let (cfg, notice) = match Config::load(&cfg_path) {
         Ok(c) => (c, None),
         Err(e) => (
@@ -116,7 +104,7 @@ fn main() -> eframe::Result {
                 instance::listen(l, tray_tx, cc.egui_ctx.clone());
             }
             let (ev_tx, events) = std::sync::mpsc::channel();
-            let (cache, messages) = Cache::open(cache_path(), cfg.history_limit);
+            let (cache, messages) = Cache::open(paths::cache_path(), cfg.history_limit);
             let since = cache::newest_ids(&messages);
             let worker = worker::spawn(cfg.clone(), since, ev_tx, cc.egui_ctx.clone());
             Ok(Box::new(app::App::new(app::Parts {
