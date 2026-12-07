@@ -36,5 +36,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Topics anheften: angeheftete Topics erscheinen als Filter-Chips (Rechtsklick: anheften, lösen, verschieben, oder per Drag & Drop sortieren), die übrigen liegen im Menü "Mehr". Der Button "Leeren" sitzt jetzt neben dem Suchfeld.
 - Bedienelemente nutzen die Phosphor-Icon-Schrift (mitgeliefert, MIT) statt Emoji und Textsymbolen; reine Icon-Buttons haben Tooltip und Barrierefreiheits-Label.
 - Kompaktere Topic-Chips (weniger Padding, kleinere Schrift, auch "Alle"); das Menü "Mehr" hat ein Aufklapp-Symbol, gleich hohe Zeilen mit Pin-Icon-Button und hebt das gewählte Topic hervor.
+- Der Verbindungsstatus im Header ist ein farbiger Punkt (grün verbunden, gelb verbindet/keine Topics, rot getrennt; pulsiert beim Verbinden); der Hover-Text nennt Status und Fehler pro Server, ein Klick verbindet neu.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

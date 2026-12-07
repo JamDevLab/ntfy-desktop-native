@@ -4,6 +4,9 @@ use eframe::egui::{self, Color32, CornerRadius, Margin, Stroke, Visuals};
 
 pub const ACCENT: Color32 = Color32::from_rgb(0x33, 0x85, 0x74);
 pub const OK: Color32 = Color32::from_rgb(0x2e, 0xa0, 0x43);
+/// Connecting or nothing to connect to.
+pub const WARN: Color32 = Color32::from_rgb(0xe6, 0xa7, 0x00);
+pub const STATUS_DOT: f32 = 10.0;
 pub const BAD: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
 pub const URGENT: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
 pub const HIGH: Color32 = Color32::from_rgb(0xe0, 0x8a, 0x1e);

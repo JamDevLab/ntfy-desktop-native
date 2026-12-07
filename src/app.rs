@@ -260,6 +260,76 @@ impl App {
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
+    /// Colored dot: green connected, amber connecting or no topics, red offline. A click
+    /// reconnects. Meaning is in the hover text and accessible label, not only the color.
+    fn status_dot(&mut self, ui: &mut egui::Ui) {
+        let t = self.t;
+        let active: Vec<_> = self
+            .cfg
+            .servers
+            .iter()
+            .zip(&self.status)
+            .filter(|(s, _)| s.stream_url(None).is_some())
+            .collect();
+        let failed: Vec<String> = active
+            .iter()
+            .filter_map(|(s, (ok, err))| match (ok, err) {
+                (false, Some(e)) => Some(format!("{}: {e}", s.url)),
+                _ => None,
+            })
+            .collect();
+        let connecting = failed.is_empty() && active.iter().any(|(_, (ok, _))| !ok);
+        let (color, text) = if active.is_empty() {
+            (theme::WARN, t.idle.to_string())
+        } else if !failed.is_empty() {
+            (theme::BAD, format!("{}: {}", t.offline, failed.join("; ")))
+        } else if connecting {
+            (theme::WARN, t.connecting.to_string())
+        } else if active.len() == 1 {
+            (theme::OK, t.connected_one.to_string())
+        } else {
+            (
+                theme::OK,
+                t.connected_many.replace("{n}", &active.len().to_string()),
+            )
+        };
+        let can_reconnect = !active.is_empty();
+        let size = egui::Vec2::splat(theme::STATUS_DOT);
+        let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+        let alpha = if connecting {
+            // Pulse only while connecting; otherwise nothing repaints.
+            ui.ctx().request_repaint_after(Duration::from_millis(50));
+            let phase = ui.input(|i| i.time) as f32 * 4.0;
+            0.35 + 0.65 * (0.5 + 0.5 * phase.sin())
+        } else {
+            1.0
+        };
+        ui.painter().circle_filled(
+            rect.center(),
+            theme::STATUS_DOT / 2.0,
+            color.gamma_multiply(alpha),
+        );
+        let hover = if can_reconnect {
+            format!("{text}\n{}", t.reconnect_hint)
+        } else {
+            text.clone()
+        };
+        let resp = resp.on_hover_text(hover);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &text));
+        if resp.clicked() && can_reconnect {
+            self.reconnect();
+        }
+    }
+
+    /// Restarts all subscriptions with the current settings, without saving or touching the draft.
+    fn reconnect(&mut self) {
+        self.status = vec![(false, None); self.cfg.servers.len()];
+        let _ = self.worker.send(UiCommand::Apply(
+            self.cfg.clone(),
+            cache::newest_ids(&self.messages),
+        )); // worker gone only on shutdown
+    }
+
     fn overall_status(&self) -> Status {
         let active: Vec<_> = self
             .cfg
@@ -411,16 +481,7 @@ impl eframe::App for App {
                     RichText::new(t.settings).size(theme::TITLE_SIZE),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let (color, text) = match self.overall_status() {
-                        Status::Connected => (theme::OK, t.connected),
-                        Status::Offline => (theme::BAD, t.offline),
-                        Status::Idle => (theme::muted(ui.visuals().dark_mode), t.idle),
-                    };
-                    // Status as text and color, never color alone.
-                    ui.label(RichText::new(text).color(color));
-                    let (rect, _) =
-                        ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-                    ui.painter().circle_filled(rect.center(), 4.0, color);
+                    self.status_dot(ui);
                 });
             });
             ui.add_space(theme::GAP / 2.0);
