@@ -946,8 +946,12 @@ impl App {
         // Clear sits beside the search box: in the wrapping chip row it was squeezed by the chips.
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !self.messages.is_empty() && icon_button(ui, icon::BROOM, t.clear).clicked() {
-                    self.messages.clear();
+                // Always visible so the bar does not jump; clears only the selected topic.
+                if icon_button(ui, icon::BROOM, t.clear).clicked() {
+                    match &self.topic_filter {
+                        Some(f) => self.messages.retain(|e| e.msg.topic != *f),
+                        None => self.messages.clear(),
+                    }
                     cleared = true;
                 }
                 ui.add(
