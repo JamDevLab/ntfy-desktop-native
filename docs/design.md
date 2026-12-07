@@ -22,8 +22,8 @@ All values live in `src/theme.rs`. This file names the tokens and gives the reas
 | Grid unit and gap between controls | `GAP`, `ROW_GAP`, `CARD_GAP`, `CHIP_GAP` |
 | Padding inside cards, buttons, inputs | `CARD_PAD`, `BUTTON_PAD`, `INPUT_MARGIN`, `CHIP_PAD` |
 | Control height | `CONTROL_HEIGHT`, `CHIP_HEIGHT` |
-| Body, Body Strong | `BODY_SIZE`, `TITLE_SIZE` (strong, message titles) |
-| Caption (metadata, hints, chips) | `META_SIZE`, `CHIP_SIZE` |
+| Body, Body Strong | `BODY_SIZE`, `TITLE_SIZE` (strong, message titles), `CHIP_SIZE` (topic chips) |
+| Caption (metadata, hints) | `META_SIZE` |
 | Body Large (headings) | `HEADING_SIZE` |
 | Radius of cards | `CARD_RADIUS` |
 | Radius of controls | `CONTROL_RADIUS` |

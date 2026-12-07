@@ -30,8 +30,8 @@ pub const CARD_PAD: i8 = 12;
 pub const CONTROL_HEIGHT: f32 = 28.0;
 /// Topic filter chips: tighter than buttons so a row of them stays low.
 pub const CHIP_PAD: egui::Vec2 = egui::vec2(8.0, 4.0);
-pub const CHIP_SIZE: f32 = 12.0;
-pub const CHIP_HEIGHT: f32 = 24.0;
+pub const CHIP_SIZE: f32 = BODY_SIZE;
+pub const CHIP_HEIGHT: f32 = 28.0;
 pub const CHIP_GAP: f32 = 4.0;
 /// Width of the "More" menu; each row is a topic and a pin button at `CONTROL_HEIGHT`.
 pub const MENU_WIDTH: f32 = 200.0;

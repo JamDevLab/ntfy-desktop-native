@@ -706,10 +706,9 @@ impl App {
         let (problem, status_text) = self.status_summary();
         let mut open_settings = false;
         // The gear sits at the right edge of the first row; the chips wrap in the space left of it.
-        ui.horizontal_top(|ui| {
-            let chips_width =
-                ui.available_width() - theme::CHIP_HEIGHT - ui.spacing().item_spacing.x;
-            ui.allocate_ui(egui::vec2(chips_width, 0.0), |ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            open_settings = gear_button(ui, t, problem, &status_text);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let sp = ui.spacing_mut();
                     sp.button_padding = theme::CHIP_PAD;
@@ -819,7 +818,6 @@ impl App {
                     }
                 });
             });
-            open_settings = gear_button(ui, t, problem, &status_text);
         });
         if open_settings {
             self.tab = Tab::Settings;
