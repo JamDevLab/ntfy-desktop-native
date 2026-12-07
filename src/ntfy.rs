@@ -33,7 +33,7 @@ pub struct Message {
 }
 
 impl Message {
-    /// Action buttons to show: ntfy allows three, of which we can use view and http.
+    /// Action buttons to show: ntfy allows three, of which we can use view, http and copy.
     pub fn buttons(&self) -> Vec<&Action> {
         self.actions
             .iter()
@@ -62,7 +62,7 @@ fn default_priority() -> u8 {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Action {
-    /// "view", "http" or "broadcast".
+    /// "view", "http", "copy" or "broadcast".
     pub action: String,
     pub label: String,
     #[serde(default)]
@@ -74,16 +74,20 @@ pub struct Action {
     pub headers: BTreeMap<String, String>,
     #[serde(default)]
     pub body: Option<String>,
+    /// `copy` action only: the text for the clipboard.
+    #[serde(default)]
+    pub value: Option<String>,
 }
 
 impl Action {
-    /// A button we can honor: `view` with a safe link, or `http` with an http(s) URL.
-    /// `broadcast` is Android-only and `copy` is not supported.
+    /// A button we can honor: `view` with a safe link, `http` with an http(s) URL, or `copy`
+    /// with a value. `broadcast` is Android-only.
     pub fn is_usable(&self) -> bool {
         let url = self.url.as_deref().unwrap_or("");
         match self.action.as_str() {
             "view" => is_safe_link(url),
             "http" => is_http_url(url),
+            "copy" => self.value.as_deref().is_some_and(|v| !v.is_empty()),
             _ => false,
         }
     }
@@ -252,10 +256,20 @@ mod tests {
 "#;
         let m = &LineBuffer::default().push(line.as_bytes())[0];
         let b = m.buttons();
-        assert_eq!(b.len(), 1); // the fourth is cut off, broadcast and unsafe view are dropped
+        assert_eq!(b.len(), 1); // beyond three is cut off, broadcast and unsafe view are dropped
         assert_eq!(b[0].method.as_deref(), Some("PUT"));
         assert_eq!(b[0].headers["X"], "1");
         assert_eq!(b[0].body.as_deref(), Some("hi"));
+    }
+
+    #[test]
+    fn copy_button_needs_a_value() {
+        let line = r#"{"id":"x","time":1,"event":"message","topic":"t","actions":[{"action":"copy","label":"Code","value":"1234"},{"action":"copy","label":"Empty","value":""},{"action":"copy","label":"None"}]}
+"#;
+        let m = &LineBuffer::default().push(line.as_bytes())[0];
+        let b = m.buttons();
+        assert_eq!(b.len(), 1);
+        assert_eq!(b[0].value.as_deref(), Some("1234"));
     }
 
     #[test]

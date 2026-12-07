@@ -325,6 +325,7 @@ impl eframe::App for App {
                     }
                 }
                 WorkerEvent::ShowWindow => self.show_window(ctx, None),
+                WorkerEvent::Copy(text) => ctx.copy_text(text),
                 WorkerEvent::ActionDone { label, result } => {
                     self.action_result = Some((label, result.err()));
                 }
@@ -1023,10 +1024,14 @@ fn message_card(
             ui.horizontal_wrapped(|ui| {
                 for a in buttons {
                     // The target shows on hover: a label like "Open" could hide a request to any host.
-                    let target = a.url.as_deref().unwrap_or("").trim();
+                    let target = match a.action.as_str() {
+                        "copy" => a.value.as_deref().unwrap_or(""),
+                        _ => a.url.as_deref().unwrap_or("").trim(),
+                    };
                     if ui.button(&a.label).on_hover_text(target).clicked() {
                         match a.action.as_str() {
                             "view" => ui.ctx().open_url(egui::OpenUrl::new_tab(target)),
+                            "copy" => ui.ctx().copy_text(target.to_string()),
                             _ => fire = Some(UiCommand::Http(a.clone())),
                         }
                     }

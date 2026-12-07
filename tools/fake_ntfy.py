@@ -7,6 +7,7 @@ MSGS = [
     {"title": "Server down", "message": "web-01 is not responding to pings.", "tags": ["rotating_light"], "priority": 5, "topic": "alerts",
      "actions": [{"action": "view", "label": "Open dashboard", "url": "https://example.com/status"},
                  {"action": "http", "label": "Restart", "url": "http://127.0.0.1:18080/hook", "method": "PUT", "headers": {"X-Test": "1"}, "body": "restart"},
+                 {"action": "copy", "label": "Copy code", "value": "web-01-7342"},
                  {"action": "broadcast", "label": "Android only"}]},
     {"title": "Release notes", "message": "# v1.2\n**Bold**, *italic* and `code`\n- item one\n- item [link](https://example.com)\n![img](https://example.com/x.png)", "topic": "backups", "content_type": "text/markdown"},
     {"title": "Graph", "message": "CPU graph", "topic": "alerts", "attachment": {"name": "cpu.png", "url": "http://127.0.0.1:18080/img.png", "type": "image/png", "size": 4000}},

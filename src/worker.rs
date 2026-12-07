@@ -31,6 +31,8 @@ pub enum WorkerEvent {
     },
     /// The user clicked a toast without a click URL.
     ShowWindow,
+    /// A toast `copy` button was clicked: put this text on the clipboard (only the UI has one).
+    Copy(String),
     /// Result of a `UiCommand::Publish`.
     Published(Result<(), String>),
     /// Result of a `UiCommand::Http`, with the button label.
@@ -485,13 +487,16 @@ fn show_toast(msg: &Message, ui: Ui) {
     });
 }
 
-/// Toast button clicked: `view` opens the link (checked again), `http` goes to the worker.
+/// Toast button clicked: `view` opens the link (checked again), `http` goes to the worker,
+/// `copy` goes to the UI.
 fn on_button(action: Option<&Action>, ui: &Ui) {
     let Some(a) = action.filter(|a| a.is_usable()) else {
         return;
     };
     if a.action == "http" {
         let _ = ui.cmd.send(UiCommand::Http(a.clone())); // worker gone only on shutdown
+    } else if a.action == "copy" {
+        ui.send(WorkerEvent::Copy(a.value.clone().unwrap_or_default()));
     } else if let Some(url) = &a.url
         && let Err(e) = open::that(url.trim())
     {
