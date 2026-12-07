@@ -830,7 +830,7 @@ impl App {
                             if hidden.is_some() {
                                 text = text.color(theme::ACCENT).strong();
                             }
-                            hover_fade(ui, hover_fill, |ui| {
+                            let more_resp = hover_fade(ui, hover_fill, |ui| {
                                 ui.menu_button(text, |ui| {
                                     ui.visuals_mut().widgets.hovered = menu_hover;
                                     ui.spacing_mut().item_spacing =
@@ -878,6 +878,30 @@ impl App {
                                 })
                                 .response
                             });
+                            // Wheel over the closed button steps through its topics.
+                            if more_resp.hovered() {
+                                let dy = ui.input(|i| {
+                                    i.events
+                                        .iter()
+                                        .find_map(|e| match e {
+                                            egui::Event::MouseWheel { delta, .. } => Some(delta.y),
+                                            _ => None,
+                                        })
+                                        .unwrap_or(0.0)
+                                });
+                                if dy != 0.0 {
+                                    let pos = self
+                                        .topic_filter
+                                        .as_ref()
+                                        .and_then(|f| more.iter().position(|m| m == f));
+                                    let next = match (pos, dy < 0.0) {
+                                        (None, _) => 0,
+                                        (Some(i), true) => (i + 1).min(more.len() - 1),
+                                        (Some(i), false) => i.saturating_sub(1),
+                                    };
+                                    self.topic_filter = Some(more[next].clone());
+                                }
+                            }
                         }
                     }
                 });
