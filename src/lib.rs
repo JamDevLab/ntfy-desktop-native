@@ -9,6 +9,7 @@ pub mod markdown;
 pub mod ntfy;
 pub mod popup;
 pub mod preview;
+pub mod private;
 pub mod restart;
 pub mod sound;
 pub mod update;

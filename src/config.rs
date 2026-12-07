@@ -265,7 +265,7 @@ impl Config {
         }
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
         let tmp = path.with_extension("toml.tmp");
-        std::fs::write(&tmp, text)?;
+        crate::private::write(&tmp, text)?;
         std::fs::rename(tmp, path)
     }
 }

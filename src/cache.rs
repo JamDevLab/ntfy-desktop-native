@@ -28,6 +28,7 @@ impl Cache {
     /// A missing file is empty and a broken line is skipped, so this never fails.
     pub fn open(path: PathBuf) -> (Self, VecDeque<Entry>) {
         let text = std::fs::read_to_string(&path).unwrap_or_default();
+        crate::private::restrict(&path); // files of older versions were created world-readable
         let lines = text.lines().count();
         let mut entries: VecDeque<Entry> = text
             .lines()
@@ -44,7 +45,7 @@ impl Cache {
         }
         let mut line = serde_json::to_string(entry)?;
         line.push('\n');
-        std::fs::OpenOptions::new()
+        crate::private::options()
             .create(true)
             .append(true)
             .open(&self.path)?
@@ -68,7 +69,7 @@ impl Cache {
             text.push('\n');
         }
         let tmp = self.path.with_extension("jsonl.tmp");
-        std::fs::write(&tmp, text)?;
+        crate::private::write(&tmp, text)?;
         std::fs::rename(&tmp, &self.path)?;
         self.lines = entries.len();
         Ok(())
