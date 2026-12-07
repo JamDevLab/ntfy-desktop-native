@@ -13,7 +13,11 @@ pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 pub enum TrayCmd {
     /// Show the window; the tray icon rect in physical pixels if the platform reports it.
     Show(Option<popup::Rect>),
+    /// Show the window on the settings view.
+    Settings,
     ToggleDnd,
+    /// Restart all subscriptions with the current settings.
+    Reconnect,
     Quit,
 }
 
@@ -95,19 +99,32 @@ impl Tray {
         ctx: egui::Context,
     ) -> Result<(Self, mpsc::Sender<TrayCmd>, mpsc::Receiver<TrayCmd>), BoxError> {
         let open = MenuItem::new(t.open, true, None);
+        let settings = MenuItem::new(t.settings, true, None);
         let dnd_item = CheckMenuItem::new(t.dnd, true, dnd, None);
+        let reconnect = MenuItem::new(t.reconnect, true, None);
         let quit = MenuItem::new(t.quit, true, None);
         let menu = Menu::new();
-        menu.append_items(&[&open, &dnd_item, &PredefinedMenuItem::separator(), &quit])?;
+        menu.append_items(&[
+            &open,
+            &settings,
+            &dnd_item,
+            &reconnect,
+            &PredefinedMenuItem::separator(),
+            &quit,
+        ])?;
 
         let (tx, rx) = mpsc::channel();
-        let ids = (open.id().clone(), dnd_item.id().clone(), quit.id().clone());
+        let [open_id, settings_id, reconnect_id, quit_id] =
+            [&open, &settings, &reconnect, &quit].map(|i| i.id().clone());
+        let dnd_id = dnd_item.id().clone();
         let (menu_tx, menu_ctx, out_tx) = (tx.clone(), ctx.clone(), tx.clone());
         MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
             let cmd = match &e.id {
-                id if *id == ids.0 => TrayCmd::Show(None),
-                id if *id == ids.1 => TrayCmd::ToggleDnd,
-                id if *id == ids.2 => TrayCmd::Quit,
+                id if *id == open_id => TrayCmd::Show(None),
+                id if *id == settings_id => TrayCmd::Settings,
+                id if *id == dnd_id => TrayCmd::ToggleDnd,
+                id if *id == reconnect_id => TrayCmd::Reconnect,
+                id if *id == quit_id => TrayCmd::Quit,
                 _ => return,
             };
             let _ = menu_tx.send(cmd); // receiver gone means the app is shutting down

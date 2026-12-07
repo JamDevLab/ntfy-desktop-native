@@ -26,6 +26,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Own messages sent from the app no longer pop up as a toast.
 - Search field above the message list (title, text and topic).
 - Unread count in the Messages tab and the tray tooltip.
+- Tray menu: Settings (opens the window on the settings view) and Reconnect.
 - Action buttons from ntfy messages (view, http, copy) on cards and in toasts; hover shows the target or the text to copy.
 - Messages with Markdown render formatted (headings, lists, bold, italic, code, links).
 - Image attachments can be previewed on demand with a "Show image" button.

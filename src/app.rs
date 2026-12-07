@@ -562,6 +562,11 @@ impl eframe::App for App {
         while let Ok(cmd) = self.tray_rx.try_recv() {
             match cmd {
                 TrayCmd::Show(icon) => self.show_window(ctx, icon),
+                TrayCmd::Settings => {
+                    self.tab = Tab::Settings;
+                    self.show_window(ctx, None);
+                }
+                TrayCmd::Reconnect => self.reconnect(),
                 TrayCmd::ToggleDnd => {
                     let mut cfg = self.cfg.clone();
                     cfg.notify.dnd = !cfg.notify.dnd;
