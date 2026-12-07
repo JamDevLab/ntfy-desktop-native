@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Right-click on a message: "Copy text" (title and message as plain text) and, if the message has a click link, "Copy link".
 - Update check (Settings → General, on by default): once a day the app asks GitHub for the latest release and shows a small notice with a link and a dismiss button in the message list. No toast, nothing is downloaded or installed.
 - Debian/Ubuntu package (`.deb`, built with cargo-deb) with desktop entry and icons; the release workflow attaches it.
 - Settings are split into four tabs (Server, Notifications, Appearance, General) with grouped cards; the tab bar stays on one line and the way back is an icon button.

@@ -2303,6 +2303,26 @@ fn message_card(
         }
     });
     response.context_menu(|ui| {
+        if ui.button(t.copy_text).clicked() {
+            let body = msg.message.as_deref().unwrap_or("");
+            let body = if msg.content_type.as_deref() == Some("text/markdown") {
+                markdown::plain_text(body)
+            } else {
+                body.to_string()
+            };
+            let text = match msg.title.as_deref().filter(|t| !t.is_empty()) {
+                Some(title) => format!("{title}\n{body}"),
+                None => body,
+            };
+            ui.ctx().copy_text(text.trim().to_string());
+            ui.close();
+        }
+        if let Some(url) = msg.click.as_deref().filter(|u| is_safe_link(u))
+            && ui.button(t.copy_link).clicked()
+        {
+            ui.ctx().copy_text(url.trim().to_string());
+            ui.close();
+        }
         if ui
             .button(format!("{} {}", icon::DELETE, t.delete))
             .clicked()

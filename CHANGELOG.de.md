@@ -8,6 +8,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Neu
 
+- Rechtsklick auf eine Nachricht: "Text kopieren" (Titel und Nachricht als reiner Text) und, wenn die Nachricht einen Klick-Link hat, "Link kopieren".
 - Update-Prüfung (Einstellungen → Allgemein, standardmäßig an): einmal am Tag fragt die App bei GitHub nach dem neuesten Release und zeigt in der Nachrichtenliste einen kleinen Hinweis mit Link und Ausblenden-Knopf. Kein Toast, es wird nichts heruntergeladen oder installiert.
 - Paket für Debian/Ubuntu (`.deb`, gebaut mit cargo-deb) mit Desktop-Eintrag und Icons; der Release-Workflow hängt es an.
 - Die Einstellungen haben vier Reiter (Server, Benachrichtigungen, Darstellung, Allgemein) mit gruppierten Karten; die Reiterleiste bleibt einzeilig, der Weg zurück ist ein Icon-Button.
