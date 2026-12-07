@@ -109,8 +109,10 @@ impl Tray {
             menu_ctx.request_repaint();
         })));
         TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
+            // Middle: Ubuntu's AppIndicator host opens the menu on a left click and sends a middle
+            // click as SecondaryActivate, so that is the shortcut to the window there.
             if let TrayIconEvent::Click {
-                button: MouseButton::Left,
+                button: MouseButton::Left | MouseButton::Middle,
                 button_state: MouseButtonState::Up,
                 rect,
                 ..
