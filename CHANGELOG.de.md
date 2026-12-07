@@ -47,5 +47,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Einstellung „Griff zur Größenänderung“ (standardmäßig aus) für die rahmenlosen Fensterstile; er hat eine eigene Ecke, Inhalt liegt nie darunter. „Größe zurücksetzen“ stellt sofort die Standardgröße her und vergisst die gespeicherte Geometrie.
 - Einstellung Fensterstil: normales Fenster, Popup am Tray-Symbol oder rahmenloses Fenster unten rechts, das beim Fokusverlust nicht verschwindet. Alte Konfigurationen funktionieren weiter.
 - Höhere Tab-Leiste mit gleichem Abstand rund um den Status-Punkt.
+- Server-Karten in den Einstellungen sind einklappbar; die Kopfzeile zeigt Namen und Statusfarbe. Bei mehreren Servern startet nur ein neu hinzugefügter aufgeklappt.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

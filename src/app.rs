@@ -106,6 +106,8 @@ pub struct App {
     cache: Cache,
     /// Per server: connected, last error.
     status: Vec<(bool, Option<String>)>,
+    /// Per settings card: expanded. UI-only, never saved; one entry per `draft.cfg.servers`.
+    server_open: Vec<bool>,
     /// Messages that arrived while the messages tab was not visible.
     unread: usize,
     worker: UnboundedSender<UiCommand>,
@@ -174,6 +176,7 @@ impl App {
             t: i18n::strings(&p.cfg.language),
             draft: Draft::from(&p.cfg),
             status: vec![(false, None); p.cfg.servers.len()],
+            server_open: vec![p.cfg.servers.len() <= 1; p.cfg.servers.len()],
             // No topics yet: open settings first.
             tab: if debug_tab.is_some() || p.cfg.servers.iter().all(|s| s.topics.is_empty()) {
                 Tab::Settings
@@ -1029,8 +1032,47 @@ impl App {
                         .enumerate()
                     {
                         let has_secret = d.has_secret.get(i).copied().unwrap_or(false);
+                        let open = &mut self.server_open[i];
+                        let (color, state) = server_state(t, server, self.status.get(i));
                         card(ui, dark, None, |ui| {
-                            ui.strong(server.display_name());
+                            // Own header row: caret, status dot and name; a click toggles the card.
+                            let name = server.display_name();
+                            let head = ui.scope_builder(
+                                egui::UiBuilder::new().sense(egui::Sense::click()),
+                                |ui| {
+                                    ui.horizontal(|ui| {
+                                        let caret = if *open {
+                                            icon::CARET_DOWN
+                                        } else {
+                                            icon::CARET_RIGHT
+                                        };
+                                        ui.label(caret);
+                                        let (dot, _) = ui.allocate_exact_size(
+                                            egui::Vec2::splat(theme::STATUS_DOT),
+                                            egui::Sense::hover(),
+                                        );
+                                        ui.painter().circle_filled(
+                                            dot.center(),
+                                            theme::STATUS_DOT / 2.0,
+                                            color,
+                                        );
+                                        ui.strong(&name);
+                                    });
+                                },
+                            );
+                            let head = head
+                                .response
+                                .on_hover_text(state)
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                            head.widget_info(|| {
+                                egui::WidgetInfo::labeled(egui::Role::Button, true, &name)
+                            });
+                            if head.clicked() {
+                                *open = !*open;
+                            }
+                            if !*open {
+                                return;
+                            }
                             ui.label(t.server_name);
                             ui.add(
                                 input(&mut server.name)
@@ -1083,12 +1125,14 @@ impl App {
                         d.topics.remove(i);
                         d.secrets.remove(i);
                         d.has_secret.remove(i);
+                        self.server_open.remove(i);
                     }
                     if ui.button(t.add_server).clicked() {
                         d.cfg.servers.push(Server::default());
                         d.topics.push(String::new());
                         d.secrets.push(String::new());
                         d.has_secret.push(false);
+                        self.server_open.push(true);
                     }
                 }
                 SettingsTab::Notifications => {
@@ -1392,6 +1436,20 @@ fn debug_screenshot(ctx: &egui::Context) {
         }
         std::process::exit(0);
     });
+}
+
+/// Status dot color and hover text of one server card, same rules as `App::status_dot`.
+fn server_state(
+    t: &Strings,
+    server: &Server,
+    status: Option<&(bool, Option<String>)>,
+) -> (egui::Color32, String) {
+    match status {
+        _ if server.stream_url(None).is_none() => (theme::WARN, t.idle.to_string()),
+        Some((false, Some(e))) => (theme::BAD, format!("{}: {e}", t.offline)),
+        Some((true, _)) => (theme::OK, t.connected_one.to_string()),
+        _ => (theme::WARN, t.connecting.to_string()),
+    }
 }
 
 /// Hour and minute pickers for minutes since midnight.
