@@ -49,5 +49,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Höhere Tab-Leiste mit gleichem Abstand rund um den Status-Punkt.
 - Server-Karten in den Einstellungen sind einklappbar; die Kopfzeile zeigt Namen und Statusfarbe. Bei mehreren Servern startet nur ein neu hinzugefügter aufgeklappt.
 - Angedocktes Fenster sitzt bündig in der unteren rechten Ecke des Arbeitsbereichs (kein Abstand).
+- Schaltfläche "Jetzt neu starten" neben den Neustart-Hinweisen: speichert, startet die App sichtbar neu und beendet die alte Instanz.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

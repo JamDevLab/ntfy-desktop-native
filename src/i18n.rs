@@ -77,6 +77,8 @@ pub struct Strings {
     pub style_docked: &'static str,
     pub window_style_hint: &'static str,
     pub restart_needed: &'static str,
+    pub restart_now: &'static str,
+    pub restart_failed: &'static str,
     pub autostart: &'static str,
     pub autostart_failed: &'static str,
 }
@@ -158,6 +160,8 @@ pub const EN: Strings = Strings {
     style_docked: "Docked bottom right",
     window_style_hint: "Popup: borderless, hides when you click elsewhere. Docked: borderless in the screen corner, stays until Esc or the tray icon.",
     restart_needed: "Takes effect after restarting the app",
+    restart_now: "Restart now",
+    restart_failed: "Could not restart",
     autostart: "Start with the system",
     autostart_failed: "Could not change autostart",
 };
@@ -239,6 +243,8 @@ pub const DE: Strings = Strings {
     style_docked: "Unten rechts angedockt",
     window_style_hint: "Popup: rahmenlos, schließt sich beim Klick daneben. Angedockt: rahmenlos in der Bildschirmecke, bleibt bis Esc oder Tray-Symbol.",
     restart_needed: "Wird nach einem Neustart der App wirksam",
+    restart_now: "Jetzt neu starten",
+    restart_failed: "Neustart fehlgeschlagen",
     autostart: "Mit dem System starten",
     autostart_failed: "Autostart konnte nicht geändert werden",
 };

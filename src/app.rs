@@ -15,6 +15,7 @@ use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::markdown::{self, Block, Span};
 use ntfy_desktop_native::ntfy::{PublishOpts, is_http_url, is_safe_link};
 use ntfy_desktop_native::popup;
+use ntfy_desktop_native::restart;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -1176,6 +1177,7 @@ impl App {
                 SettingsTab::General => {
                     let d = &mut self.draft;
                     let mut reset_size = false;
+                    let mut restart = false;
                     ui.horizontal(|ui| {
                         ui.label(t.language);
                         egui::ComboBox::from_id_salt("language")
@@ -1198,11 +1200,7 @@ impl App {
                         ui.add(input(&mut d.cfg.app_name));
                     });
                     if d.cfg.app_name != self.app_name {
-                        ui.label(
-                            RichText::new(t.restart_needed)
-                                .small()
-                                .color(theme::muted(dark)),
-                        );
+                        restart |= restart_hint(ui, t, dark);
                     }
                     ui.horizontal(|ui| {
                         ui.label(t.window_style).on_hover_text(t.window_style_hint);
@@ -1225,11 +1223,7 @@ impl App {
                         }
                     });
                     if d.cfg.mode() != self.mode {
-                        ui.label(
-                            RichText::new(t.restart_needed)
-                                .small()
-                                .color(theme::muted(dark)),
-                        );
+                        restart |= restart_hint(ui, t, dark);
                     }
                     ui.checkbox(&mut d.cfg.resize_handle, t.resize_handle)
                         .on_hover_text(t.resize_handle_hint);
@@ -1256,6 +1250,9 @@ impl App {
                     });
                     if reset_size {
                         self.reset_size(ui.ctx());
+                    }
+                    if restart {
+                        self.restart(ui.ctx());
                     }
                 }
             });
@@ -1377,6 +1374,54 @@ impl App {
     }
 
     /// Save button and notice, pinned below the settings so every sub-tab shows them.
+    /// Stores the draft (secrets, config file, autostart) and applies it; true if all of it worked.
+    fn save(&mut self) -> bool {
+        let t = self.t;
+        let cfg = self.draft.to_config();
+        // Store secrets first: the worker reads them when it restarts on apply.
+        let mut errors = Vec::new();
+        for (server, secret) in cfg.servers.iter().zip(&self.draft.secrets) {
+            if !secret.is_empty()
+                && let Err(e) = secret::store(&server.url, secret)
+            {
+                errors.push(e);
+            }
+        }
+        // Also on unchanged settings: repairs the entry if the exe was moved.
+        let autostart = autostart::set(cfg.autostart);
+        self.apply_config(cfg);
+        if let Err(e) = autostart {
+            self.notice = Some(format!("{}: {e}", t.autostart_failed));
+        } else if errors.is_empty() {
+            self.notice = Some(t.saved.to_string());
+        } else {
+            self.notice = Some(format!("{}: {}", t.secret_failed, errors.join("; ")));
+        }
+        self.notice.as_deref() == Some(t.saved)
+    }
+
+    /// Saves, starts a new instance of this exe (visible, flagged `--restarted`) and quits.
+    /// The new one waits for the single-instance port, which this process frees when it exits.
+    fn restart(&mut self, ctx: &egui::Context) {
+        let t = self.t;
+        if !self.save() {
+            return; // the notice says what failed; never restart on unsaved settings
+        }
+        let started = std::env::current_exe().and_then(|exe| {
+            std::process::Command::new(exe)
+                .args(restart::args(std::env::args().skip(1)))
+                .spawn()
+        });
+        match started {
+            Ok(_) => {
+                self.save_geometry();
+                self.quitting = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Err(e) => self.notice = Some(format!("{}: {e}", t.restart_failed)),
+        }
+    }
+
     fn save_bar(&mut self, ui: &mut egui::Ui) {
         let t = self.t;
         ui.add_space(theme::GAP / 2.0);
@@ -1389,26 +1434,7 @@ impl App {
                 )
                 .clicked()
             {
-                let cfg = self.draft.to_config();
-                // Store secrets first: the worker reads them when it restarts on apply.
-                let mut errors = Vec::new();
-                for (server, secret) in cfg.servers.iter().zip(&self.draft.secrets) {
-                    if !secret.is_empty()
-                        && let Err(e) = secret::store(&server.url, secret)
-                    {
-                        errors.push(e);
-                    }
-                }
-                // Also on unchanged settings: repairs the entry if the exe was moved.
-                let autostart = autostart::set(cfg.autostart);
-                self.apply_config(cfg);
-                if let Err(e) = autostart {
-                    self.notice = Some(format!("{}: {e}", t.autostart_failed));
-                } else if errors.is_empty() {
-                    self.notice = Some(t.saved.to_string());
-                } else {
-                    self.notice = Some(format!("{}: {}", t.secret_failed, errors.join("; ")));
-                }
+                self.save();
             }
             if let Some(n) = &self.notice {
                 ui.label(RichText::new(n).color(theme::muted(ui.visuals().dark_mode)));
@@ -1440,6 +1466,19 @@ fn debug_screenshot(ctx: &egui::Context) {
         }
         std::process::exit(0);
     });
+}
+
+/// "Takes effect after restart" hint with a restart button; true if the button was clicked.
+fn restart_hint(ui: &mut egui::Ui, t: &Strings, dark: bool) -> bool {
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(t.restart_needed)
+                .small()
+                .color(theme::muted(dark)),
+        );
+        ui.button(t.restart_now).clicked()
+    })
+    .inner
 }
 
 /// Screen area without the taskbar, in points; None where the OS is not asked (Linux).

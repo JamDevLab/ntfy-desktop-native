@@ -15,6 +15,7 @@ mod worker;
 use eframe::egui;
 use ntfy_desktop_native::cache::{self, Cache};
 use ntfy_desktop_native::config::{Config, DEFAULT_WINDOW, MIN_WINDOW, WindowGeom, WindowMode};
+use ntfy_desktop_native::restart;
 use std::path::PathBuf;
 
 fn config_path() -> PathBuf {
@@ -30,7 +31,8 @@ fn cache_path() -> PathBuf {
 }
 
 fn main() -> eframe::Result {
-    let listener = match instance::acquire() {
+    let restarted = std::env::args().any(|a| a == restart::FLAG);
+    let listener = match instance::acquire(restarted) {
         instance::Start::First(l) => Some(l),
         instance::Start::AlreadyRunning => return Ok(()),
         instance::Start::Unprotected => None,

@@ -49,5 +49,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Taller tab bar with equal space around the status dot.
 - Server cards in the settings collapse; the header shows the name and status color. With several servers only a newly added one starts open.
 - Docked window style sits flush in the bottom right corner of the work area (no gap).
+- "Restart now" button next to the restart hints: saves, relaunches the app visibly and quits the old instance.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

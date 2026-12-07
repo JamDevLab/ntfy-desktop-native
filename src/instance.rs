@@ -4,6 +4,7 @@
 
 use crate::tray::TrayCmd;
 use eframe::egui;
+use ntfy_desktop_native::restart;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::mpsc::Sender;
@@ -21,12 +22,21 @@ pub enum Start {
     Unprotected,
 }
 
-pub fn acquire() -> Start {
-    match TcpListener::bind((Ipv4Addr::LOCALHOST, PORT)) {
+/// `restarted`: the old instance is quitting and may still hold the port for a moment, so retry
+/// for ~5 s before treating it as a running instance. It frees the port when its process exits.
+pub fn acquire(restarted: bool) -> Start {
+    if restarted && let Some(l) = restart::retry(50, Duration::from_millis(100), || bind().ok()) {
+        return Start::First(l);
+    }
+    match bind() {
         Ok(l) => Start::First(l),
         Err(_) if ask_running_instance() => Start::AlreadyRunning,
         Err(_) => Start::Unprotected,
     }
+}
+
+fn bind() -> std::io::Result<TcpListener> {
+    TcpListener::bind((Ipv4Addr::LOCALHOST, PORT))
 }
 
 fn ask_running_instance() -> bool {
