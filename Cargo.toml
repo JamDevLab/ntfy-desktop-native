@@ -26,7 +26,6 @@ sys-locale = "0.3.2"
 tokio = { version = "1.54.1", features = ["rt", "time", "sync"] }
 toml = "1.2.3"
 tray-icon = { version = "0.28.0", default-features = false, features = ["ksni"] }  # ksni: D-Bus tray on Linux, no GTK
-egui-phosphor = "0.15.0"
 
 [profile.release]
 strip = true

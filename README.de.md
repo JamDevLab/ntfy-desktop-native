@@ -71,7 +71,7 @@ Dieses Projekt wurde mit Hilfe von KI-Werkzeugen (Claude von Anthropic) entwicke
 
 ntfy-desktop-native steht unter der [GNU Affero General Public License v3.0](LICENSE) oder später (AGPL-3.0-or-later). Copyright (C) 2026 JamDevLab.
 
-Die Binary enthält die Schrift [Phosphor Icons](https://github.com/phosphor-icons/core) (MIT, Copyright (c) 2023 Phosphor Icons). Die Rust-Abhängigkeiten (siehe `Cargo.lock`) behalten ihre eigenen Lizenzen.
+Die Binary enthält einen Ausschnitt der Schrift [Material Design Icons](https://pictogrammers.com/library/mdi/) (Pictogrammers, Apache-2.0, siehe [assets/mdi-LICENSE.txt](assets/mdi-LICENSE.txt)). Die Rust-Abhängigkeiten (siehe `Cargo.lock`) behalten ihre eigenen Lizenzen.
 
 ### Marken
 

@@ -4,6 +4,7 @@
 mod app;
 mod autostart;
 mod i18n;
+mod icon;
 mod instance;
 mod secret;
 mod theme;

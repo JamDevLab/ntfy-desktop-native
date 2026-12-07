@@ -2,12 +2,12 @@
 
 use crate::autostart;
 use crate::i18n::{self, Strings};
+use crate::icon;
 use crate::secret;
 use crate::theme;
 use crate::tray::{Status, Tray, TrayCmd};
 use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
-use egui_phosphor::regular as icon;
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
 use ntfy_desktop_native::config::{Config, PinOp, Server, WindowGeom, apply_pin_op, split_pinned};
 use ntfy_desktop_native::config::{DEFAULT_WINDOW, WindowMode};
@@ -736,7 +736,7 @@ impl App {
         let label_of = |topic: &str| {
             let name = cfg.display_topic(topic);
             if muted_topics.iter().any(|m| m == topic) {
-                format!("{} {name}", icon::BELL_SLASH)
+                format!("{} {name}", icon::BELL_OFF)
             } else {
                 name.to_string()
             }
@@ -800,7 +800,7 @@ impl App {
                                     ui.close();
                                 }
                                 if ui
-                                    .button(format!("{} {}", icon::PUSH_PIN_SLASH, t.unpin))
+                                    .button(format!("{} {}", icon::PIN_OFF, t.unpin))
                                     .clicked()
                                 {
                                     edit(PinOp::Unpin(topic));
@@ -824,8 +824,12 @@ impl App {
                             // Name the selected topic on the button when it is hidden in the menu.
                             let hidden = self.topic_filter.as_ref().filter(|f| more.contains(f));
                             let mut text = chip(match hidden {
-                                Some(f) => format!("{} {}", cfg.display_topic(f), icon::CARET_DOWN),
-                                None => format!("{} ({}) {}", t.more, more.len(), icon::CARET_DOWN),
+                                Some(f) => {
+                                    format!("{} {}", cfg.display_topic(f), icon::CHEVRON_DOWN)
+                                }
+                                None => {
+                                    format!("{} ({}) {}", t.more, more.len(), icon::CHEVRON_DOWN)
+                                }
                             });
                             if hidden.is_some() {
                                 text = text.color(theme::ACCENT).strong();
@@ -866,9 +870,7 @@ impl App {
                                                         self.topic_filter = Some(topic.clone());
                                                         ui.close();
                                                     }
-                                                    if icon_button(ui, icon::PUSH_PIN, t.pin)
-                                                        .clicked()
-                                                    {
+                                                    if icon_button(ui, icon::PIN, t.pin).clicked() {
                                                         edit(PinOp::Pin(topic));
                                                         ui.close();
                                                     }
@@ -956,7 +958,7 @@ impl App {
                 }
                 ui.add(
                     input(&mut self.search)
-                        .hint_text(format!("{} {}", icon::MAGNIFYING_GLASS, t.search_hint))
+                        .hint_text(format!("{} {}", icon::MAGNIFY, t.search_hint))
                         .desired_width(f32::INFINITY),
                 );
             });
@@ -1123,9 +1125,9 @@ impl App {
                                     ui.set_width(ui.available_width());
                                     ui.horizontal(|ui| {
                                         let caret = if *open {
-                                            icon::CARET_DOWN
+                                            icon::CHEVRON_DOWN
                                         } else {
-                                            icon::CARET_RIGHT
+                                            icon::CHEVRON_RIGHT
                                         };
                                         ui.label(caret);
                                         let (dot, _) = ui.allocate_exact_size(
@@ -1317,8 +1319,7 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(t.priority_colors).strong());
                         if !d.cfg.priority_colors.is_empty()
-                            && icon_button(ui, icon::ARROW_COUNTER_CLOCKWISE, t.default_colors)
-                                .clicked()
+                            && icon_button(ui, icon::RESTORE, t.default_colors).clicked()
                         {
                             d.cfg.priority_colors.clear();
                         }
@@ -1487,13 +1488,13 @@ impl App {
                 send |= ui
                     .add_enabled(
                         !self.pub_sending,
-                        egui::Button::new(format!("{} {}", icon::PAPER_PLANE_RIGHT, t.send)),
+                        egui::Button::new(format!("{} {}", icon::SEND, t.send)),
                     )
                     .clicked();
                 let (glyph, hint) = if self.pub_more {
-                    (icon::CARET_DOWN, t.hide_options)
+                    (icon::CHEVRON_DOWN, t.hide_options)
                 } else {
-                    (icon::SLIDERS_HORIZONTAL, t.more_options)
+                    (icon::TUNE, t.more_options)
                 };
                 if icon_button(ui, glyph, hint).clicked() {
                     self.pub_more = !self.pub_more;
@@ -1694,7 +1695,7 @@ fn time_edit(ui: &mut egui::Ui, minutes: &mut u16) {
 /// Gear that opens the settings. A red badge at its top right marks a server problem; the hover
 /// text and the accessible label give the status in words, so color is not the only signal.
 fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> bool {
-    let resp = icon_button(ui, icon::GEAR, &format!("{}\n{status}", t.settings));
+    let resp = icon_button(ui, icon::COG, &format!("{}\n{status}", t.settings));
     if problem {
         let center =
             resp.rect.right_top() + egui::vec2(-theme::STATUS_DOT / 2.0, theme::STATUS_DOT / 2.0);
@@ -2006,7 +2007,7 @@ fn message_card(
             }
         });
         if let Some(url) = msg.click.as_deref().filter(|u| is_safe_link(u)) {
-            ui.hyperlink_to(format!("{} {url}", icon::ARROW_SQUARE_OUT), url)
+            ui.hyperlink_to(format!("{} {url}", icon::OPEN_IN_NEW), url)
                 .on_hover_text(url);
         }
         if let Some(a) = &msg.attachment {
@@ -2075,7 +2076,10 @@ fn message_card(
         }
     });
     response.context_menu(|ui| {
-        if ui.button(format!("{} {}", icon::TRASH, t.delete)).clicked() {
+        if ui
+            .button(format!("{} {}", icon::DELETE, t.delete))
+            .clicked()
+        {
             *delete = true;
             ui.close();
         }

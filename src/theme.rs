@@ -210,12 +210,23 @@ pub fn priority_color(p: u8, custom: &[String]) -> Option<Color32> {
     }
 }
 
-/// Phosphor icon font (bundled, regular weight) plus color emoji from the system font, so no
+/// Material Design Icons subset (bundled) plus color emoji from the system font, so no
 /// emoji font needs to be bundled. Without a system one, egui's monochrome emoji font is used.
 pub fn load_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     // Icons live in the private use area, so they never clash with text or emoji.
-    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
+    fonts.font_data.insert(
+        "mdi".into(),
+        std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
+            "../assets/mdi-subset.ttf"
+        ))),
+    );
+    // Fallback only: text comes from the main font, icon codepoints fall through to this one.
+    fonts
+        .families
+        .entry(egui::FontFamily::Proportional)
+        .or_default()
+        .push("mdi".into());
     add_emoji_font(&mut fonts);
     ctx.set_fonts(fonts);
 }
