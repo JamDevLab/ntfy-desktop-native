@@ -71,6 +71,8 @@ This project was developed with the help of AI tools (Claude by Anthropic). The 
 
 ntfy-desktop-native is licensed under the [GNU Affero General Public License v3.0](LICENSE) or later (AGPL-3.0-or-later). Copyright (C) 2026 JamDevLab.
 
+The binary embeds the [Phosphor Icons](https://github.com/phosphor-icons/core) font (MIT, Copyright (c) 2023 Phosphor Icons). Rust dependencies keep their own licenses, listed in `Cargo.lock`.
+
 ### Trademarks
 
 ntfy is a project by Philipp C. Heckel. This project is an independent client and is not affiliated with the ntfy project.
