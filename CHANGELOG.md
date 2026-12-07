@@ -22,5 +22,15 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Settings are split into Server, Notifications and General tabs; the Save button stays visible and nothing needs scrolling.
 - Mute notifications per topic: right-click a topic in the message list (muted topics show 🔕).
 - Send messages from the app: topic dropdown, message field and Send button below the message list; errors such as 401/403 show inline.
+- Own messages sent from the app no longer pop up as a toast.
+- Search field above the message list (title, text and topic).
+- Unread count in the Messages tab and the tray tooltip.
+- Action buttons from ntfy messages (view, http, copy) on cards and in toasts; hover shows the target or the text to copy.
+- Messages with Markdown render formatted (headings, lists, bold, italic, code, links).
+- Image attachments can be previewed on demand with a "Show image" button.
+- Lower memory use: image previews are freed when the window hides, and the emoji font is mapped instead of read into memory.
+- Polished message cards: compact rows, priority stripe and consistent spacing.
+- Delete a single message: right-click the card and choose Delete.
+- Esc hides the window to the tray (unless a text field or menu is open).
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

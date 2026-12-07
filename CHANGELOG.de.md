@@ -21,5 +21,15 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Einstellungen sind in die Reiter Server, Benachrichtigungen und Allgemein aufgeteilt; Speichern bleibt sichtbar und es muss nicht gescrollt werden.
 - Benachrichtigungen pro Topic stummschalten: Rechtsklick auf ein Topic in der Nachrichtenliste (stumme Topics zeigen 🔕).
 - Nachrichten aus der App senden: Topic-Auswahl, Nachrichtenfeld und Senden-Knopf unter der Nachrichtenliste; Fehler wie 401/403 erscheinen direkt dort.
+- Eigene, aus der App gesendete Nachrichten erzeugen keinen Toast mehr.
+- Suchfeld über der Nachrichtenliste (Titel, Text und Topic).
+- Ungelesen-Zähler im Reiter Nachrichten und im Tray-Tooltip.
+- Aktionsknöpfe aus ntfy-Nachrichten (view, http, copy) auf Karten und in Toasts; Hover zeigt das Ziel oder den zu kopierenden Text.
+- Nachrichten mit Markdown werden formatiert dargestellt (Überschriften, Listen, fett, kursiv, Code, Links).
+- Bild-Anhänge lassen sich bei Bedarf per Knopf „Bild anzeigen“ als Vorschau laden.
+- Weniger Speicherverbrauch: Bildvorschauen werden beim Verstecken des Fensters freigegeben, die Emoji-Schrift wird eingeblendet statt in den Speicher gelesen.
+- Überarbeitete Nachrichtenkarten: kompakte Zeilen, Prioritätsstreifen und einheitliche Abstände.
+- Einzelne Nachricht löschen: Rechtsklick auf die Karte und Löschen wählen.
+- Esc versteckt das Fenster im Tray (außer ein Textfeld oder Menü ist offen).
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
