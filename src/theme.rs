@@ -44,6 +44,8 @@ pub const ICON_SIZE: f32 = 20.0;
 pub const ANIM_HOVER: f32 = 0.12;
 /// Panels that open and close (send options, server cards).
 pub const ANIM_PANEL: f32 = 0.15;
+/// New message cards and the switch between messages and settings.
+pub const ANIM_FADE: f32 = 0.2;
 pub const BUTTON_PAD: egui::Vec2 = egui::vec2(8.0, 4.0);
 pub const INPUT_MARGIN: Margin = Margin::symmetric(8, 4);
 pub const TITLE_SIZE: f32 = 14.0;

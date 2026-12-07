@@ -109,6 +109,9 @@ pub struct App {
     status: Vec<(bool, Option<String>)>,
     /// Per settings card: expanded. UI-only, never saved; one entry per `draft.cfg.servers`.
     server_open: Vec<bool>,
+    /// Arrival time (egui clock) of messages still fading in, by message id. A message that
+    /// arrives while the window is hidden is older than the fade by the time it shows.
+    fresh: HashMap<String, f64>,
     /// Messages that arrived while the messages tab was not visible.
     unread: usize,
     worker: UnboundedSender<UiCommand>,
@@ -177,6 +180,7 @@ impl App {
             t: i18n::strings(&p.cfg.language),
             draft: Draft::from(&p.cfg),
             status: vec![(false, None); p.cfg.servers.len()],
+            fresh: HashMap::new(),
             server_open: vec![p.cfg.servers.len() <= 1; p.cfg.servers.len()],
             // No topics yet: open settings first.
             tab: if debug_tab.is_some() || p.cfg.servers.iter().all(|s| s.topics.is_empty()) {
@@ -519,6 +523,9 @@ impl App {
     }
 }
 
+/// A message this young counts as live (it fades in); older ones are catch-up.
+const LIVE_SECS: u64 = 30;
+
 impl eframe::App for App {
     // Runs even while the window is hidden, after any request_repaint().
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -555,12 +562,22 @@ impl eframe::App for App {
             }
         }
         let focused = ctx.input(|i| i.viewport().focused.unwrap_or(false));
+        let now = ctx.input(|i| i.time);
+        self.fresh
+            .retain(|_, t0| now - *t0 < f64::from(theme::ANIM_FADE));
         while let Ok(ev) = self.events.try_recv() {
             match ev {
                 WorkerEvent::Message { server, msg } => {
                     let entry = Entry { server, msg: *msg };
                     if let Err(e) = self.cache.append(&entry) {
                         eprintln!("message cache: {e}");
+                    }
+                    // Only live messages fade in, not the catch-up after start or standby.
+                    let unix = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_secs());
+                    if unix.abs_diff(entry.msg.time.max(0) as u64) <= LIVE_SECS {
+                        self.fresh.insert(entry.msg.id.clone(), now);
                     }
                     self.messages.push_front(entry);
                     self.messages.truncate(MAX_MESSAGES);
@@ -937,6 +954,7 @@ impl App {
                 ),
             };
         }
+        let now = ui.input(|i| i.time);
         let mut fire = None;
         let mut delete = None;
         egui::ScrollArea::vertical()
@@ -946,19 +964,29 @@ impl App {
                 ui.spacing_mut().item_spacing.y = theme::CARD_GAP;
                 for entry in visible {
                     let mut del = false;
-                    fire = message_card(
-                        ui,
-                        entry,
-                        self.cfg
-                            .topic_labels
-                            .get(&entry.msg.topic)
-                            .map(String::as_str),
-                        &self.previews,
-                        t,
-                        dark,
-                        &mut del,
-                    )
-                    .or(fire.take());
+                    let age = self.fresh.get(&entry.msg.id).map(|t0| now - t0);
+                    let card = ui.scope(|ui| {
+                        if let Some(age) = age {
+                            let fade = (age as f32 / theme::ANIM_FADE).clamp(0.0, 1.0);
+                            ui.set_opacity(fade);
+                            if fade < 1.0 {
+                                ui.ctx().request_repaint();
+                            }
+                        }
+                        message_card(
+                            ui,
+                            entry,
+                            self.cfg
+                                .topic_labels
+                                .get(&entry.msg.topic)
+                                .map(String::as_str),
+                            &self.previews,
+                            t,
+                            dark,
+                            &mut del,
+                        )
+                    });
+                    fire = card.inner.or(fire.take());
                     if del {
                         delete = Some((entry.server.clone(), entry.msg.id.clone()));
                     }
