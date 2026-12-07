@@ -29,6 +29,7 @@ Erstes Release, noch nicht veröffentlicht.
 - Flaches App-Icon (Glocke in einer Sprechblase) als Exe-Icon, Fenster-, Tray- und Toast-Logo; Material Design Icons für die Oberfläche (Apache-2.0).
 - Hell- und Dunkelmodus, dezente Animationen (120 bis 200 ms, keine im Leerlauf) und Design-Richtlinien in `docs/design.md`.
 - Nachhol-Zusammenfassung: Nachrichten, die im Standby oder bei geschlossener App verpasst wurden, erscheinen als ein Toast ("N neue Nachrichten während deiner Abwesenheit") statt als ein Toast pro Nachricht; im Verlauf bleiben alle.
+- Option "Priorität 5 immer anzeigen" (Einstellungen → Benachrichtigungen): dringende Nachrichten erscheinen trotz Nicht stören und Ruhezeiten; stummgeschaltete Topics bleiben stumm.
 
 ### Sicherheit
 

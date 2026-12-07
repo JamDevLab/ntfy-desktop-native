@@ -11,6 +11,8 @@ pub struct NotifySettings {
     pub min_priority: u8,
     /// Do not disturb: no popups at all.
     pub dnd: bool,
+    /// Priority 5 pops up despite do-not-disturb and quiet hours (muted topics stay muted).
+    pub urgent_bypass: bool,
     pub muted_topics: Vec<String>,
     /// Quiet hours as minutes since local midnight, (start, end). May wrap past midnight.
     pub quiet_hours: Option<(u16, u16)>,
@@ -23,6 +25,7 @@ impl Default for NotifySettings {
         Self {
             min_priority: 1,
             dnd: false,
+            urgent_bypass: false,
             muted_topics: Vec::new(),
             quiet_hours: None,
             sounds: Vec::new(),
@@ -32,12 +35,11 @@ impl Default for NotifySettings {
 
 /// `now_minutes`: current local time as minutes since midnight (0..1440).
 pub fn should_notify(msg: &Message, s: &NotifySettings, now_minutes: u16) -> bool {
-    !s.dnd
-        && msg.priority >= s.min_priority
-        && !s.muted_topics.contains(&msg.topic)
-        && !s
-            .quiet_hours
-            .is_some_and(|(a, b)| in_range(now_minutes, a, b))
+    let urgent = s.urgent_bypass && msg.priority == 5;
+    let silenced = s.dnd
+        || s.quiet_hours
+            .is_some_and(|(a, b)| in_range(now_minutes, a, b));
+    (urgent || !silenced) && msg.priority >= s.min_priority && !s.muted_topics.contains(&msg.topic)
 }
 
 fn in_range(now: u16, start: u16, end: u16) -> bool {
@@ -102,5 +104,20 @@ mod tests {
         };
         assert!(!should_notify(&msg("a", 3), &s, 12 * 60 + 30));
         assert!(should_notify(&msg("a", 3), &s, 13 * 60));
+    }
+
+    #[test]
+    fn urgent_bypass_beats_dnd_and_quiet_hours_but_not_mute_or_other_priorities() {
+        let mut s = NotifySettings {
+            dnd: true,
+            quiet_hours: Some((0, 24 * 60 - 1)),
+            ..Default::default()
+        };
+        assert!(!should_notify(&msg("a", 5), &s, 60)); // off by default
+        s.urgent_bypass = true;
+        assert!(should_notify(&msg("a", 5), &s, 60));
+        assert!(!should_notify(&msg("a", 4), &s, 60));
+        s.muted_topics.push("a".into());
+        assert!(!should_notify(&msg("a", 5), &s, 60));
     }
 }

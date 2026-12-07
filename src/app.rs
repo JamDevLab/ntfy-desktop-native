@@ -1435,6 +1435,7 @@ impl App {
                     section(ui, dark, t.sec_rules, |ui| {
                         let n = &mut d.cfg.notify;
                         ui.checkbox(&mut n.dnd, t.dnd);
+                        ui.checkbox(&mut n.urgent_bypass, t.urgent_bypass);
                         settings_grid("rules").show(ui, |ui| {
                             ui.label(t.min_priority);
                             let name =
