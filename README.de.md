@@ -8,7 +8,7 @@
 
 [English](README.md) · **Deutsch**
 
-[![Release](https://img.shields.io/github/v/release/JamDevLab/ntfy-desktop-native)](https://github.com/JamDevLab/ntfy-desktop-native/releases/latest)
+[![Release](https://badgen.net/github/tag/JamDevLab/ntfy-desktop-native?label=release)](https://github.com/JamDevLab/ntfy-desktop-native/releases/latest)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
 [![CI](https://github.com/JamDevLab/ntfy-desktop-native/actions/workflows/ci.yml/badge.svg)](https://github.com/JamDevLab/ntfy-desktop-native/actions/workflows/ci.yml)
 
