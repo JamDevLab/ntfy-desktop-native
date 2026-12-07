@@ -1,6 +1,6 @@
 # ntfy-desktop-native
 
-Native tray client for ntfy (ntfy.sh and self-hosted) in Rust, Windows 11 and Linux first. Profile: none (desktop app in Rust; candidate for a new playbook profile, JamDevLab open-source playbook `~/workspace/01-opensource-playbook`).
+Native tray client for ntfy (ntfy.sh and self-hosted) in Rust, Windows 11 and Linux first.
 
 <!-- Keep this file under 100 lines. Only what the agent cannot find by looking. -->
 
@@ -62,9 +62,7 @@ Set `version` in `Cargo.toml`, date the CHANGELOG sections (`CHANGELOG.md` and `
 - Do not put a total `timeout()` on the streaming reqwest client; time out each chunk read instead, so dead connections after standby are detected. Downloads: 30 s only until the response starts.
 - Messages are untrusted input: links are limited to http(s) and mailto, an `http` action to a local or private target needs an in-app confirmation, the login goes only to the server's own origin, message fields are capped when parsed.
 
-## Exceptions to the playbook
+## Known gaps
 
-- No profile fits yet; `.gitignore` and CI are written by hand (Rust).
 - No `cargo audit` or `cargo deny` job in CI yet (needs a SHA-pinned action).
 - Windows cannot be built or run in the WSL dev environment: CI runs on `windows-latest`, and the maintainer tests on Windows by hand.
-- `tools/make-social.mjs` shrinks long names to fit the left column (local change to the playbook template).
