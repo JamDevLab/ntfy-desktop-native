@@ -23,6 +23,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Nachrichten aus der App senden: Topic-Auswahl, Nachrichtenfeld und Senden-Knopf unter der Nachrichtenliste; Fehler wie 401/403 erscheinen direkt dort.
 - Eigene, aus der App gesendete Nachrichten erzeugen keinen Toast mehr.
 - Suchfeld über der Nachrichtenliste (Titel, Text und Topic).
+- Der Leeren-Button neben dem Suchfeld ist ein Besen-Icon mit Hover-Text.
 - Ungelesen-Zähler im Tray-Tooltip.
 - Zahnrad am Ende der Topic-Chips öffnet die Einstellungen; ein rotes Abzeichen darauf zeigt ein Serverproblem, der Hover-Text nennt den Status in Worten (mit Fehlern pro Server). Keine Tab-Leiste und kein Status-Punkt mehr: Die Nachrichtenliste ist die Hauptansicht, die Einstellungen haben einen Zurück-Button mit den Unter-Reitern in derselben Zeile (Esc geht ebenfalls zurück).
 - Tray-Menü: Einstellungen (öffnet das Fenster direkt in den Einstellungen) und Neu verbinden.

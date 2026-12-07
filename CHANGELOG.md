@@ -25,6 +25,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Send messages from the app: topic dropdown, message field and Send button below the message list; errors such as 401/403 show inline.
 - Own messages sent from the app no longer pop up as a toast.
 - Search field above the message list (title, text and topic).
+- The Clear button next to the search field is a broom icon with hover text.
 - Unread count in the tray tooltip.
 - Gear button at the end of the topic chips opens the settings; a red badge on it marks a server problem, and its hover text gives the status in words (with per-server errors). No tab bar or status dot any more: the message list is the main view, and settings have a back button with the sub-tabs on the same row (Esc also goes back).
 - Tray menu: Settings (opens the window on the settings view) and Reconnect.
