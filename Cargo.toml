@@ -36,8 +36,8 @@ panic = "abort"
 
 [target."cfg(windows)".dependencies]
 winreg = "0.56.0"
-# Work area (screen minus taskbar) for the docked window style.
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# Work area (screen minus taskbar) for the docked window style; PlaySoundW for custom WAV sounds.
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_UI_WindowsAndMessaging"] }
 # Direct use for appLogoOverride (the logo inside the toast); notify-rust does not expose it.
 tauri-winrt-notification = "0.8.1"
 

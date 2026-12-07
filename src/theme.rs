@@ -83,6 +83,8 @@ pub const DROP_STROKE: f32 = 1.5;
 pub const STRIPE_WIDTH: f32 = 4.0;
 /// Tallest the multiline message field grows (then it scrolls).
 pub const PUBLISH_TEXT_MAX_HEIGHT: f32 = 96.0;
+/// Path field of a custom notification sound.
+pub const SOUND_PATH_WIDTH: f32 = 220.0;
 pub const PUBLISH_TOPIC_WIDTH: f32 = 112.0;
 /// Room for the priority combo and the Markdown checkbox in the advanced send rows.
 pub const PUBLISH_PRIORITY_WIDTH: f32 = 128.0;

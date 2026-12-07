@@ -9,7 +9,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ### Added
 
 - Setting "Load images automatically" (Settings → General): image attachments in view load without clicking "Show image". Off by default.
-- Notification sound per priority (Settings → Notifications): pick a system sound or silence for each priority and play a test notification. Defaults are unchanged. Custom sound files are not possible for Windows toasts.
+- Notification sound per priority (Settings → Notifications): pick a system sound or silence for each priority and play a test notification. Defaults are unchanged. Each priority can also use a custom WAV file ("Custom file…", path field; Windows plays it itself with a silent toast, Linux passes it to the desktop). A missing or non-WAV file falls back to the default sound.
 - Clearing messages (broom) fades the cards out before they are removed.
 - Icons are Material Design Icons (outline style) instead of Phosphor.
 - Priority colors: high and urgent get a colored stripe and badge, urgent cards a light red tint; under Settings → General each of the five priorities can be turned on or off and given its own color.

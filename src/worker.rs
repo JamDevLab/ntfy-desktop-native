@@ -418,7 +418,7 @@ async fn stream_once(
             *since = Some(msg.id.clone());
             if !take_sent(&ui.sent, &msg) && should_notify(&msg, notify, local_minutes()) {
                 let sound = sound::sound_for(&notify.sounds, msg.priority, cfg!(windows));
-                show_toast(&msg, ui.clone(), sound);
+                show_toast(&msg, ui.clone(), &sound);
             }
             ui.send(WorkerEvent::Message {
                 server: server.to_string(),
@@ -446,7 +446,15 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
     #[cfg(not(windows))]
     let app_name = ui.app_name.clone(); // Windows takes the name from the registered AUMID
     let priority = msg.priority;
-    let sound = sound.to_string();
+    // A custom file we cannot use (test button, file deleted since) plays the default.
+    let file = sound::custom_path(sound)
+        .filter(|p| sound::file_usable(p))
+        .map(str::to_string);
+    let sound = if sound::custom_path(sound).is_some() {
+        sound::DEFAULT.to_string()
+    } else {
+        sound.to_string()
+    };
     let body = msg.message.clone().unwrap_or_default();
     // Toasts cannot render markdown.
     let body = if msg.content_type.as_deref() == Some("text/markdown") {
@@ -460,12 +468,20 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
     #[cfg(windows)]
     std::thread::spawn(move || {
         use tauri_winrt_notification::{IconCrop, Sound, Toast};
+        // Toasts of an unpackaged app cannot play files: silent toast, we play the WAV.
+        let sound = if file.is_some() {
+            sound::SILENT
+        } else {
+            &sound
+        };
+        if let Some(path) = &file {
+            play_wav(path);
+        }
         let mut toast = Toast::new(crate::winapp::AUMID)
             .title(&summary)
             .text1(&body)
             .sound(
-                (sound != sound::SILENT)
-                    .then(|| Sound::try_from(sound.as_str()).unwrap_or(Sound::Default)),
+                (sound != sound::SILENT).then(|| Sound::try_from(sound).unwrap_or(Sound::Default)),
             );
         for (i, a) in buttons.iter().enumerate() {
             toast = toast.add_button(&a.label, &i.to_string());
@@ -505,10 +521,11 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
         for (i, a) in buttons.iter().enumerate() {
             n.action(&i.to_string(), &a.label);
         }
-        match sound.as_str() {
-            sound::SILENT => n.hint(notify_rust::Hint::SuppressSound(true)),
-            sound::DEFAULT => &mut n,
-            name => n.sound_name(name),
+        match (&file, sound.as_str()) {
+            (Some(path), _) => n.hint(notify_rust::Hint::SoundFile(path.clone())),
+            (None, sound::SILENT) => n.hint(notify_rust::Hint::SuppressSound(true)),
+            (None, sound::DEFAULT) => &mut n,
+            (None, name) => n.sound_name(name),
         };
         match n.show() {
             Ok(handle) => handle.wait_for_action(|action| match action {
@@ -519,6 +536,22 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
             Err(e) => eprintln!("notification failed: {e}"),
         }
     });
+}
+
+/// Plays a WAV file without blocking; a new sound cuts the previous one off.
+#[cfg(windows)]
+fn play_wav(path: &str) {
+    use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT};
+    let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: `wide` is NUL-terminated and outlives the call; SND_ASYNC with SND_FILENAME
+    // makes the system open the file itself, so it does not read our buffer afterwards.
+    unsafe {
+        PlaySoundW(
+            wide.as_ptr(),
+            std::ptr::null_mut(),
+            SND_FILENAME | SND_ASYNC | SND_NODEFAULT,
+        );
+    }
 }
 
 /// A throwaway message for the sound preview.

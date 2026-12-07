@@ -1279,10 +1279,13 @@ impl App {
                     ui.add_space(theme::GAP);
                     ui.label(RichText::new(t.sounds).strong());
                     let windows = cfg!(windows);
-                    let label = |s: &'static str| match s {
-                        sound::DEFAULT => t.sound_default,
-                        sound::SILENT => t.sound_silent,
-                        other => other,
+                    let label = |s: &str| {
+                        match s {
+                            sound::DEFAULT => t.sound_default,
+                            sound::SILENT => t.sound_silent,
+                            other => other,
+                        }
+                        .to_string()
                     };
                     egui::Grid::new("sounds")
                         .spacing(egui::vec2(theme::GAP * 2.0, theme::ROW_GAP))
@@ -1290,28 +1293,78 @@ impl App {
                             for p in (1u8..=5).rev() {
                                 let i = usize::from(p - 1);
                                 let n = &mut d.cfg.notify;
+                                let raw = n.sounds.get(i).cloned().unwrap_or_default();
+                                let custom = sound::custom_path(&raw).map(str::to_string);
                                 let mut chosen = sound::sound_for(&n.sounds, p, windows);
-                                ui.label(t.priorities[i]);
-                                egui::ComboBox::from_id_salt(("sound", p))
-                                    .selected_text(label(chosen))
-                                    .show_ui(ui, |ui| {
-                                        for &o in sound::options(windows) {
-                                            ui.selectable_value(&mut chosen, o, label(o));
-                                        }
-                                    });
-                                if chosen != sound::sound_for(&n.sounds, p, windows) {
-                                    n.sounds.resize(5, String::new());
-                                    n.sounds[i] = chosen.to_string();
+                                if custom.is_some() {
+                                    chosen = raw.trim().to_string(); // keep it even if unusable
                                 }
+                                ui.label(t.priorities[i]);
+                                ui.vertical(|ui| {
+                                    let mut pick = None;
+                                    egui::ComboBox::from_id_salt(("sound", p))
+                                        .selected_text(if custom.is_some() {
+                                            t.sound_custom.to_string()
+                                        } else {
+                                            label(&chosen)
+                                        })
+                                        .show_ui(ui, |ui| {
+                                            for &o in sound::options(windows) {
+                                                if ui
+                                                    .selectable_label(
+                                                        custom.is_none() && chosen == o,
+                                                        label(o),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    pick = Some(o.to_string());
+                                                }
+                                            }
+                                            if ui
+                                                .selectable_label(custom.is_some(), t.sound_custom)
+                                                .clicked()
+                                                && custom.is_none()
+                                            {
+                                                pick = Some(sound::FILE_PREFIX.to_string());
+                                            }
+                                        });
+                                    if let Some(path) = &custom {
+                                        let mut text = path.clone();
+                                        let bad = !sound::file_usable(path);
+                                        let mut edit = input(&mut text)
+                                            .hint_text(t.sound_file_hint)
+                                            .desired_width(theme::SOUND_PATH_WIDTH);
+                                        if bad && !path.is_empty() {
+                                            edit = edit.text_color(theme::BAD);
+                                        }
+                                        let resp = ui.add(edit);
+                                        if bad && !path.is_empty() {
+                                            resp.on_hover_text(t.sound_file_bad);
+                                        }
+                                        if text != *path {
+                                            pick = Some(format!("{}{text}", sound::FILE_PREFIX));
+                                        }
+                                    }
+                                    if let Some(v) = pick {
+                                        n.sounds.resize(5, String::new());
+                                        n.sounds[i] = v.clone();
+                                        chosen = v;
+                                    }
+                                });
                                 if icon_button(ui, icon::PLAY, t.sound_test).clicked() {
                                     let _ = self.worker.send(UiCommand::TestSound {
                                         priority: p,
-                                        sound: chosen.to_string(),
+                                        sound: chosen.clone(),
                                     });
                                 }
                                 ui.end_row();
                             }
                         });
+                    ui.label(
+                        RichText::new(t.sound_file_note)
+                            .size(theme::META_SIZE)
+                            .color(theme::muted(dark)),
+                    );
                 }
                 SettingsTab::General => {
                     let d = &mut self.draft;
