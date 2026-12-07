@@ -38,5 +38,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Kompaktere Topic-Chips (weniger Padding, kleinere Schrift, auch "Alle"); das Menü "Mehr" hat ein Aufklapp-Symbol, gleich hohe Zeilen mit Pin-Icon-Button und hebt das gewählte Topic hervor.
 - Der Verbindungsstatus im Header ist ein farbiger Punkt (grün verbunden, gelb verbindet/keine Topics, rot getrennt; pulsiert beim Verbinden); der Hover-Text nennt Status und Fehler pro Server, ein Klick verbindet neu.
 - Copyright-Zeile im Info-Bereich des Tabs Allgemein.
+- Optionaler Servername (Alias), der im Senden-Dropdown, im Status-Tooltip und in den Einstellungs-Karten statt der Adresse erscheint.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

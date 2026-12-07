@@ -25,6 +25,9 @@ pub struct Config {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Server {
+    /// Optional alias shown instead of the URL's host.
+    #[serde(default)]
+    pub name: String,
     /// Base URL, e.g. "https://ntfy.sh".
     pub url: String,
     pub topics: Vec<String>,
@@ -50,6 +53,7 @@ impl Default for Config {
 impl Default for Server {
     fn default() -> Self {
         Self {
+            name: String::new(),
             url: "https://ntfy.sh".into(),
             topics: Vec::new(),
             username: String::new(),
@@ -58,6 +62,17 @@ impl Default for Server {
 }
 
 impl Server {
+    /// The alias if set, else the host of the URL (no scheme, path or trailing slash).
+    pub fn display_name(&self) -> String {
+        let name = self.name.trim();
+        if !name.is_empty() {
+            return name.to_string();
+        }
+        let url = self.url.trim();
+        let rest = url.split_once("://").map_or(url, |(_, r)| r);
+        rest.split('/').next().unwrap_or(rest).to_string()
+    }
+
     /// Stream URL for all topics, or None if there is nothing to subscribe to.
     pub fn stream_url(&self, since: Option<&str>) -> Option<String> {
         let topics: Vec<&str> = self
@@ -153,6 +168,7 @@ mod tests {
 
     fn server(url: &str, topics: &[&str]) -> Server {
         Server {
+            name: String::new(),
             url: url.into(),
             topics: topics.iter().map(|t| t.to_string()).collect(),
             username: String::new(),
@@ -164,6 +180,20 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(".tools/test")
             .join(name)
+    }
+
+    #[test]
+    fn display_name_prefers_alias_else_host() {
+        let mut s = server("https://ntfy.example.org:8443/sub/", &[]);
+        assert_eq!(s.display_name(), "ntfy.example.org:8443");
+        s.name = "  Home ".into();
+        assert_eq!(s.display_name(), "Home");
+    }
+
+    #[test]
+    fn old_config_without_server_name_loads() {
+        let cfg: Config = toml::from_str("[[servers]]\nurl = \"https://a.b\"\n").unwrap();
+        assert_eq!(cfg.servers[0].name, "");
     }
 
     #[test]

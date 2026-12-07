@@ -66,6 +66,7 @@ impl Draft {
     fn to_config(&self) -> Config {
         let mut cfg = self.cfg.clone();
         for (server, line) in cfg.servers.iter_mut().zip(&self.topics) {
+            server.name = server.name.trim().to_string();
             server.url = server.url.trim().to_string();
             server.username = server.username.trim().to_string();
             server.topics = line
@@ -274,7 +275,7 @@ impl App {
         let failed: Vec<String> = active
             .iter()
             .filter_map(|(s, (ok, err))| match (ok, err) {
-                (false, Some(e)) => Some(format!("{}: {e}", s.url)),
+                (false, Some(e)) => Some(format!("{}: {e}", s.display_name())),
                 _ => None,
             })
             .collect();
@@ -759,6 +760,13 @@ impl App {
                     {
                         let has_secret = d.has_secret.get(i).copied().unwrap_or(false);
                         card(ui, dark, None, |ui| {
+                            ui.strong(server.display_name());
+                            ui.label(t.server_name);
+                            ui.add(
+                                input(&mut server.name)
+                                    .hint_text(t.server_name_hint)
+                                    .desired_width(f32::INFINITY),
+                            );
                             ui.label(t.server_url);
                             ui.add(input(&mut server.url).desired_width(f32::INFINITY));
                             ui.label(t.topics_hint);
@@ -923,12 +931,7 @@ impl App {
             > 1;
         let mut out = Vec::new();
         for (i, s) in self.cfg.servers.iter().enumerate() {
-            let host = s
-                .url
-                .split("://")
-                .last()
-                .unwrap_or(&s.url)
-                .trim_end_matches('/');
+            let host = s.display_name();
             for t in s.topics.iter().filter(|t| !t.is_empty()) {
                 let label = if several {
                     format!("{t} @ {host}")
