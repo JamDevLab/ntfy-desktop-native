@@ -1018,9 +1018,13 @@ impl App {
                         card(ui, dark, None, |ui| {
                             // Own header row: caret, status dot and name; a click toggles the card.
                             let name = server.display_name();
+                            // Placeholder so the hover highlight is painted behind the row.
+                            let highlight = ui.painter().add(egui::Shape::Noop);
                             let head = ui.scope_builder(
                                 egui::UiBuilder::new().sense(egui::Sense::click()),
                                 |ui| {
+                                    // The whole row width is the click target, not just the content.
+                                    ui.set_width(ui.available_width());
                                     ui.horizontal(|ui| {
                                         let caret = if *open {
                                             icon::CARET_DOWN
@@ -1041,6 +1045,16 @@ impl App {
                                     });
                                 },
                             );
+                            if head.response.hovered() {
+                                ui.painter().set(
+                                    highlight,
+                                    egui::epaint::RectShape::filled(
+                                        head.response.rect.expand(theme::ROW_GAP),
+                                        theme::CONTROL_RADIUS,
+                                        ui.visuals().widgets.hovered.weak_bg_fill,
+                                    ),
+                                );
+                            }
                             let head = head
                                 .response
                                 .on_hover_text(state)
