@@ -31,6 +31,10 @@ sh tools/make-icons.sh                       # assets/icon-*.png and icon.ico fr
   - `download.rs`: attachment file names, `.download` suffix, Mark of the Web content; `preview.rs`: when an image may carry the login, decoding.
 - Binary (`src/main.rs` + modules), GUI and I/O:
   - `app.rs`: eframe app (message list, settings with the tabs Server, Notifications, Appearance, General); `App::logic` also runs while hidden.
+    - `app/messages.rs`: message list, topic chips, message cards, clear button.
+    - `app/settings.rs`: settings view (four tabs), save bar, save and restart.
+    - `app/publish.rs`: publish bar and its topic targets.
+    - `app/widgets.rs`: small shared widgets (`card`, `section`, `reveal`, `icon_button`, `color_swatch`, ...).
   - `worker.rs`: tokio thread, one task per server, toasts (notify-rust on Linux, tauri-winrt-notification on Windows), downloads, update check, `http` actions.
   - `paths.rs`: config, cache and toast icon locations (OS folders, or `--data-path <dir>` for portable use; credentials stay in the keyring, autostart does not pass it).
   - `autostart.rs`, `secret.rs` (keyring, never the config file), `tray.rs`, `instance.rs`, `i18n.rs` (EN/DE texts, add every new text to both), `icon.rs` (MDI glyph codes), `winapp.rs` (AppUserModelID, Windows only).
