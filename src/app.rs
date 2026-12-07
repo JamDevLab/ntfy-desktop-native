@@ -657,7 +657,8 @@ impl eframe::App for App {
         if let Some(corner) = grip {
             self.resize_grip(ui.ctx(), corner);
         }
-        egui::Panel::top("top").show(ui, |ui| {
+        let header = egui::Frame::side_top_panel(ui.style()).inner_margin(theme::HEADER_PAD);
+        egui::Panel::top("top").frame(header).show(ui, |ui| {
             // No extra spacing around the row: the panel's symmetric margin keeps the dot equally
             // far from the top edge and the separator line; the right inset is matched below.
             ui.horizontal(|ui| {

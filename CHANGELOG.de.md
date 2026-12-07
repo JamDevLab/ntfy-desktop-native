@@ -46,5 +46,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Designrichtlinien (`docs/design.md`); Abstände, Schriftgrößen und Eckenradien folgen jetzt einem 4-px-Raster und der Windows-11-Schriftskala.
 - Einstellung „Griff zur Größenänderung“ (standardmäßig aus) für die rahmenlosen Fensterstile; er hat eine eigene Ecke, Inhalt liegt nie darunter. „Größe zurücksetzen“ stellt sofort die Standardgröße her und vergisst die gespeicherte Geometrie.
 - Einstellung Fensterstil: normales Fenster, Popup am Tray-Symbol oder rahmenloses Fenster unten rechts, das beim Fokusverlust nicht verschwindet. Alte Konfigurationen funktionieren weiter.
+- Höhere Tab-Leiste mit gleichem Abstand rund um den Status-Punkt.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

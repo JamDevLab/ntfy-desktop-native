@@ -37,6 +37,8 @@ pub const CHIP_GAP: f32 = 4.0;
 pub const MENU_WIDTH: f32 = 200.0;
 pub const BUTTON_PAD: egui::Vec2 = egui::vec2(8.0, 4.0);
 pub const INPUT_MARGIN: Margin = Margin::symmetric(8, 4);
+/// Inner margin of the top tab bar (egui's default is 8 x 2, which squeezes it to ~32 px).
+pub const HEADER_PAD: Margin = Margin::symmetric(8, 8);
 pub const TITLE_SIZE: f32 = 14.0;
 pub const META_SIZE: f32 = 12.0;
 /// Width of the priority stripe on a card's left edge.
