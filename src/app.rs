@@ -221,6 +221,12 @@ impl App {
         }
     }
 
+    /// Hides to the tray and frees the image textures.
+    fn hide_window(&mut self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        self.previews.clear();
+    }
+
     fn show_window(&mut self, ctx: &egui::Context, icon: Option<popup::Rect>) {
         if self.popup {
             // A click on the tray icon while the popup is open first takes its focus away
@@ -358,8 +364,7 @@ impl eframe::App for App {
             self.unread = 0;
         }
         if self.popup && self.was_focused && !focused {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-            self.previews.clear();
+            self.hide_window(ctx);
             self.hidden_at = Some(Instant::now());
         }
         self.was_focused = focused;
@@ -369,8 +374,16 @@ impl eframe::App for App {
         // Close button hides to tray; only the tray menu quits.
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-            self.previews.clear();
+            self.hide_window(ctx);
+        }
+        // Esc hides, unless it is meant for a text field or an open menu (they run later this
+        // frame and still see the key; `logic` runs before `ui`, so their state is from last frame).
+        if focused
+            && ctx.input(|i| i.key_pressed(egui::Key::Escape))
+            && !ctx.egui_wants_keyboard_input()
+            && !ctx.any_popup_open()
+        {
+            self.hide_window(ctx);
         }
     }
 
