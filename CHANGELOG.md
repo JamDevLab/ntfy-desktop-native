@@ -32,5 +32,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Polished message cards: compact rows, priority stripe and consistent spacing.
 - Delete a single message: right-click the card and choose Delete.
 - Esc hides the window to the tray (unless a text field or menu is open).
+- Toasts show Markdown messages as plain text instead of raw markup.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

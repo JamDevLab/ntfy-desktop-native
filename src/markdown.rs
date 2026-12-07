@@ -34,6 +34,19 @@ pub fn parse(src: &str) -> Vec<Block> {
         .collect()
 }
 
+/// Body without markup for toasts: one line per block, items prefixed with their marker.
+pub fn plain_text(src: &str) -> String {
+    let join = |spans: &[Span]| spans.iter().map(|s| s.text.as_str()).collect::<String>();
+    parse(src)
+        .iter()
+        .map(|b| match b {
+            Block::Heading(s) | Block::Para(s) => join(s),
+            Block::Item { marker, spans } => format!("{marker} {}", join(spans)),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn block(line: &str) -> Block {
     let t = line.trim_start();
     let hashes = t.chars().take_while(|&c| c == '#').count();
@@ -141,6 +154,15 @@ fn inline(s: &str) -> Vec<Span> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_text_drops_markup() {
+        let src = "# Titel\n**fett** und *kursiv* [Link](https://a.b) ![alt](https://x/y.png)\n- eins\n2. zwei `c`";
+        assert_eq!(
+            plain_text(src),
+            "Titel\nfett und kursiv Link alt\n• eins\n2. zwei c"
+        );
+    }
 
     fn spans(line: &str) -> Vec<Span> {
         match block(line) {

@@ -427,6 +427,12 @@ fn show_toast(msg: &Message, ui: Ui) {
     let app_name = ui.app_name.clone(); // Windows takes the name from the registered AUMID
     let priority = msg.priority;
     let body = msg.message.clone().unwrap_or_default();
+    // Toasts cannot render markdown.
+    let body = if msg.content_type.as_deref() == Some("text/markdown") {
+        ntfy_desktop_native::markdown::plain_text(&body)
+    } else {
+        body
+    };
     let click = msg.click.clone().filter(|u| is_safe_link(u));
     let buttons: Vec<Action> = msg.buttons().into_iter().cloned().collect();
     // Own thread like on Linux: showing goes through COM, keep it off the async worker.
