@@ -16,14 +16,14 @@ const CONFIG = {
   sub: ['Tray app for ntfy.sh and self-hosted servers', 'Windows and Linux, written in Rust'],  // one or two short lines
   foot: ['AGPL-3.0', 'Rust', 'ntfy'],  // shown after "Open source ·"
   icon: 'docs/icon.svg',
-  colors: { bg: '#0f1514', glow: '#1c332d', text: '#e6efec', accent: '#338574', muted: '#8fa39d', frame: '#34453f' },
+  colors: { bg: '#0f1514', glow: '#1c332d', text: '#e6efec', accent: '#2f7d6d', muted: '#8fa39d', frame: '#34453f' },
   // phones: 1-3 phone screenshots, centre first | watches: 1-3 round watch screenshots, centre first
   // window: one screenshot in a window frame
   // terminal: text file shown in a terminal | icon: big icon and chips, only if there is nothing to show
-  variant: 'icon',   // new projects have no screenshots yet; switch to 'phones' or 'window' once they exist
+  variant: 'window',
   phones: ['docs/screenshots/en/1.png', 'docs/screenshots/en/2.png', 'docs/screenshots/en/3.png'],
   watches: ['docs/screenshots/en/1.png', 'docs/screenshots/en/2.png', 'docs/screenshots/en/3.png'],
-  window: { image: 'docs/screenshots/en/overview.png', title: 'ntfy-desktop-native' },
+  window: { image: 'docs/screenshots/en/messages-dark.png', title: 'ntfy-desktop-native' },
   terminal: { file: 'docs/social-terminal.txt', title: 'bash' },
   chips: ['Native toasts', 'Light & dark', 'Multi-server'],
   out: 'docs/social-preview.png',
@@ -87,7 +87,7 @@ body{font-family:"Noto Sans","DejaVu Sans",sans-serif;color:${c.text};position:r
   background:radial-gradient(900px 600px at 85% 40%,${c.glow} 0%,${c.bg} 70%)}
 .left{position:absolute;left:64px;top:40px;bottom:40px;width:560px;display:flex;flex-direction:column;justify-content:center}
 .icon{width:140px;height:140px;border-radius:32px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-h1{font-size:80px;font-weight:800;letter-spacing:-2px;line-height:1;margin-top:36px}
+h1{font-size:${Math.min(80, Math.floor(560 / (CONFIG.name.length * 0.6)))}px;font-weight:800;letter-spacing:-1px;line-height:1;margin-top:36px;white-space:nowrap}  /* long names shrink to fit the left column */
 .tag{font-size:38px;font-weight:600;color:${c.accent};margin-top:16px;line-height:1.2}
 .sub{font-size:23px;line-height:1.45;color:${c.muted};margin-top:22px;max-width:540px}
 .foot{position:absolute;left:64px;bottom:40px;font-size:19px;color:${c.muted};letter-spacing:.3px}
