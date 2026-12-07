@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Setting "Load images automatically" (Settings → General): image attachments in view load without clicking "Show image". Off by default.
 - Notification sound per priority (Settings → Notifications): pick a system sound or silence for each priority and play a test notification. Defaults are unchanged. Custom sound files are not possible for Windows toasts.
 - Clearing messages (broom) fades the cards out before they are removed.
 - Icons are Material Design Icons (outline style) instead of Phosphor.

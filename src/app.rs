@@ -1367,6 +1367,8 @@ impl App {
                     ui.checkbox(&mut d.cfg.resize_handle, t.resize_handle)
                         .on_hover_text(t.resize_handle_hint);
                     ui.checkbox(&mut d.cfg.autostart, t.autostart);
+                    ui.checkbox(&mut d.cfg.auto_images, t.auto_images)
+                        .on_hover_text(t.auto_images_hint);
                     ui.add_space(theme::GAP);
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(t.priority_colors).strong());
@@ -2081,7 +2083,13 @@ fn message_card(
                 if a.is_previewable() && is_http_url(&a.url) {
                     match previews.get(&a.url) {
                         None => {
-                            if ui.button(t.show_image).clicked() {
+                            // Only cards in view load, so a long history does not fetch everything.
+                            // The worker call goes out once: the map holds Loading/Failed afterwards.
+                            let auto = cfg.auto_images && ui.is_rect_visible(ui.cursor());
+                            if auto {
+                                ui.ctx().request_repaint(); // `fire` keeps one command per frame
+                            }
+                            if ui.button(t.show_image).clicked() || auto {
                                 fire = Some(UiCommand::FetchImage {
                                     server: entry.server.clone(),
                                     url: a.url.clone(),

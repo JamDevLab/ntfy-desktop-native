@@ -34,6 +34,8 @@ pub struct Config {
     pub popup_window: Option<WindowGeom>,
     /// Card marker color per priority 1-5 as "#rrggbb"; empty or invalid entries use the default.
     pub priority_colors: Vec<String>,
+    /// Load previewable image attachments when their card is drawn, without a click.
+    pub auto_images: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +139,7 @@ impl Default for Config {
             window: None,
             popup_window: None,
             priority_colors: Vec::new(),
+            auto_images: false,
         }
     }
 }
@@ -290,6 +293,17 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(".tools/test")
             .join(name)
+    }
+
+    #[test]
+    fn old_files_get_sound_and_image_defaults() {
+        let cfg: Config = toml::from_str("[notify]\ndnd = true\n").unwrap();
+        assert!(cfg.notify.dnd && cfg.notify.sounds.is_empty() && !cfg.auto_images);
+        let cfg: Config = toml::from_str(
+            "auto_images = true\n[notify]\nsounds = [\"\", \"\", \"\", \"\", \"silent\"]\n",
+        )
+        .unwrap();
+        assert!(cfg.auto_images && cfg.notify.sounds[4] == "silent");
     }
 
     #[test]
