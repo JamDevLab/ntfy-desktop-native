@@ -14,7 +14,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Message list with color emoji tags, priority, links, actions and attachments; light and dark mode.
 - English and German interface.
 - Login with access token or username and password, stored in the system credential store.
-- Optional popup mode next to the tray icon.
+- Window style setting: normal window, popup at the tray icon, or borderless window docked at the bottom right that does not hide when it loses focus. Replaces the popup checkbox; old configs keep working.
 - Option to start with the system (hidden in the tray).
 - Message history survives restarts (last 500 messages); messages sent while the app was closed are fetched on start.
 - Bell logo for the tray (grey when offline, red dot for unread), window, toasts and the Windows exe.

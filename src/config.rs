@@ -12,8 +12,10 @@ pub struct Config {
     pub notify: NotifySettings,
     /// "auto", "en" or "de".
     pub language: String,
-    /// Borderless window that opens next to the tray icon and hides when it loses focus.
+    /// Old flag, still read and written for downgrades: true means `WindowMode::Popup`.
     pub popup: bool,
+    /// How the window looks and behaves. Missing in old files: derived from `popup`, see `mode`.
+    pub window_mode: Option<WindowMode>,
     /// Start with the user session (hidden in the tray).
     pub autostart: bool,
     /// Shown in the window title, tray tooltip and toasts.
@@ -28,6 +30,23 @@ pub struct Config {
     pub window: Option<WindowGeom>,
     /// Last size of the popup (its position follows the tray icon, so x and y stay empty).
     pub popup_window: Option<WindowGeom>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowMode {
+    /// Ordinary window with a title bar.
+    Normal,
+    /// Borderless, at the tray icon, hides when it loses focus.
+    Popup,
+    /// Borderless, bottom right of the screen, stays until Esc, tray or close.
+    Docked,
+}
+
+impl WindowMode {
+    pub fn borderless(self) -> bool {
+        self != Self::Normal
+    }
 }
 
 /// Smallest window the UI is laid out for (points).
@@ -80,6 +99,21 @@ pub struct Server {
     pub username: String,
 }
 
+impl Config {
+    pub fn mode(&self) -> WindowMode {
+        self.window_mode.unwrap_or(if self.popup {
+            WindowMode::Popup
+        } else {
+            WindowMode::Normal
+        })
+    }
+
+    pub fn set_mode(&mut self, mode: WindowMode) {
+        self.window_mode = Some(mode);
+        self.popup = mode == WindowMode::Popup;
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -87,6 +121,7 @@ impl Default for Config {
             notify: NotifySettings::default(),
             language: "auto".into(),
             popup: false,
+            window_mode: None,
             autostart: false,
             app_name: "ntfy Desktop Native".into(),
             pinned: None,
@@ -270,6 +305,33 @@ mod tests {
         let path = test_dir("geom").join("config.toml");
         cfg.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), cfg);
+    }
+
+    #[test]
+    fn window_mode_derives_from_old_popup_flag() {
+        let mode = |t: &str| toml::from_str::<Config>(t).unwrap().mode();
+        assert_eq!(mode(""), WindowMode::Normal);
+        assert_eq!(mode("popup = true\n"), WindowMode::Popup);
+        assert_eq!(
+            mode("popup = true\nwindow_mode = \"docked\"\n"),
+            WindowMode::Docked
+        );
+        assert_eq!(
+            mode("popup = true\nwindow_mode = \"normal\"\n"),
+            WindowMode::Normal
+        );
+    }
+
+    #[test]
+    fn set_mode_keeps_old_flag_in_step_and_roundtrips() {
+        let mut cfg = Config::default();
+        cfg.set_mode(WindowMode::Popup);
+        assert!(cfg.popup);
+        cfg.set_mode(WindowMode::Docked);
+        assert!(!cfg.popup);
+        let path = test_dir("mode").join("config.toml");
+        cfg.save(&path).unwrap();
+        assert_eq!(Config::load(&path).unwrap().mode(), WindowMode::Docked);
     }
 
     #[test]

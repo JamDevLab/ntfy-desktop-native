@@ -9,6 +9,7 @@ use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
 use egui_phosphor::regular as icon;
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
+use ntfy_desktop_native::config::WindowMode;
 use ntfy_desktop_native::config::{Config, PinOp, Server, WindowGeom, apply_pin_op, split_pinned};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::markdown::{self, Block, Span};
@@ -114,8 +115,8 @@ pub struct App {
     quitting: bool,
     /// Frames left in which to force the window hidden (for `--minimized`).
     hide_frames: u8,
-    /// Popup mode as of startup (window options can't change at runtime).
-    popup: bool,
+    /// Window mode as of startup (window options can't change at runtime).
+    mode: WindowMode,
     /// Name at startup; the window title and tray tooltip only change after a restart.
     app_name: String,
     /// Last known tray icon position in physical pixels.
@@ -142,7 +143,7 @@ pub struct Parts {
     pub tray: Tray,
     pub tray_rx: Receiver<TrayCmd>,
     pub minimized: bool,
-    pub popup: bool,
+    pub mode: WindowMode,
 }
 
 impl App {
@@ -203,11 +204,11 @@ impl App {
             tray_rx: p.tray_rx,
             quitting: false,
             hide_frames: if p.minimized { 3 } else { 0 },
-            popup: p.popup,
+            mode: p.mode,
             tray_rect: None,
             was_focused: false,
             hidden_at: None,
-            place_on_start: p.popup && !p.minimized,
+            place_on_start: p.mode.borderless() && !p.minimized,
             geom: None,
             renaming: None,
         }
@@ -266,19 +267,19 @@ impl App {
     /// Saves the remembered geometry if it changed; like pins, a view-only setting.
     fn save_geometry(&mut self) {
         let Some(mut g) = self.geom else { return };
-        if self.popup {
-            (g.x, g.y) = (None, None); // the popup is placed at the tray icon
+        if self.mode.borderless() {
+            (g.x, g.y) = (None, None); // placed at the tray icon or the screen corner
         }
         let g = Some(g.clamped());
         let slot = |c: &mut Config| {
-            if self.popup {
+            if self.mode.borderless() {
                 &mut c.popup_window
             } else {
                 &mut c.window
             }
             .clone_from(&g)
         };
-        if (if self.popup {
+        if (if self.mode.borderless() {
             self.cfg.popup_window
         } else {
             self.cfg.window
@@ -293,18 +294,25 @@ impl App {
         }
     }
 
+    /// Tray icon rect in points; only the popup mode sticks to it (docked uses the screen corner).
+    fn anchor(&self, ppp: f32) -> Option<popup::Rect> {
+        self.tray_rect
+            .filter(|_| self.mode == WindowMode::Popup)
+            .map(|r| popup::Rect {
+                x: r.x / ppp,
+                y: r.y / ppp,
+                w: r.w / ppp,
+                h: r.h / ppp,
+            })
+    }
+
     /// Corner grip of the borderless popup, in the corner away from the tray icon.
     fn resize_grip(&self, ctx: &egui::Context) {
         let ppp = ctx.pixels_per_point();
         let screen = ctx
             .input(|i| i.viewport().monitor_size)
             .unwrap_or(egui::vec2(1920.0, 1080.0));
-        let icon = self.tray_rect.map(|r| popup::Rect {
-            x: r.x / ppp,
-            y: r.y / ppp,
-            w: r.w / ppp,
-            h: r.h / ppp,
-        });
+        let icon = self.anchor(ppp);
         let (top, left) = popup::grip_corner(icon, (screen.x, screen.y));
         let rect = ctx.content_rect();
         let size = egui::Vec2::splat(theme::GRIP_SIZE);
@@ -360,7 +368,7 @@ impl App {
     }
 
     fn show_window(&mut self, ctx: &egui::Context, icon: Option<popup::Rect>) {
-        if self.popup {
+        if self.mode.borderless() {
             // A click on the tray icon while the popup is open first takes its focus away
             // (which hides it); that same click must not open it again.
             if self
@@ -377,13 +385,7 @@ impl App {
             let win = ctx
                 .input(|i| i.viewport().outer_rect)
                 .map_or(egui::vec2(440.0, 640.0), |r| r.size());
-            let icon = self.tray_rect.map(|r| popup::Rect {
-                x: r.x / ppp,
-                y: r.y / ppp,
-                w: r.w / ppp,
-                h: r.h / ppp,
-            });
-            let (x, y) = popup::position(icon, (win.x, win.y), (screen.x, screen.y));
+            let (x, y) = popup::position(self.anchor(ppp), (win.x, win.y), (screen.x, screen.y));
             ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
@@ -566,7 +568,7 @@ impl eframe::App for App {
         if focused && self.tab == Tab::Messages {
             self.unread = 0;
         }
-        if self.popup && self.was_focused && !focused {
+        if self.mode == WindowMode::Popup && self.was_focused && !focused {
             self.hide_window(ctx);
             self.hidden_at = Some(Instant::now());
         }
@@ -595,7 +597,7 @@ impl eframe::App for App {
         debug_screenshot(ui.ctx());
         let t = self.t;
         self.track_geometry(ui.ctx());
-        if self.popup {
+        if self.mode.borderless() {
             self.resize_grip(ui.ctx());
         }
         egui::Panel::top("top").show(ui, |ui| {
@@ -1086,16 +1088,34 @@ impl App {
                                 .color(theme::muted(dark)),
                         );
                     }
-                    ui.checkbox(&mut d.cfg.popup, t.popup_mode)
-                        .on_hover_text(t.popup_hint);
-                    ui.checkbox(&mut d.cfg.autostart, t.autostart);
-                    if d.cfg.popup != self.popup {
+                    ui.horizontal(|ui| {
+                        ui.label(t.window_style).on_hover_text(t.window_style_hint);
+                        let mut mode = d.cfg.mode();
+                        let name = |m| match m {
+                            WindowMode::Normal => t.style_normal,
+                            WindowMode::Popup => t.style_popup,
+                            WindowMode::Docked => t.style_docked,
+                        };
+                        egui::ComboBox::from_id_salt("window_style")
+                            .selected_text(name(mode))
+                            .show_ui(ui, |ui| {
+                                for m in [WindowMode::Normal, WindowMode::Popup, WindowMode::Docked]
+                                {
+                                    ui.selectable_value(&mut mode, m, name(m));
+                                }
+                            });
+                        if mode != d.cfg.mode() {
+                            d.cfg.set_mode(mode);
+                        }
+                    });
+                    if d.cfg.mode() != self.mode {
                         ui.label(
                             RichText::new(t.restart_needed)
                                 .small()
                                 .color(theme::muted(dark)),
                         );
                     }
+                    ui.checkbox(&mut d.cfg.autostart, t.autostart);
 
                     ui.add_space(theme::GAP);
                     // One line, never wrapped: the link is the app name (not the configurable one).

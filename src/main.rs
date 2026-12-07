@@ -14,7 +14,7 @@ mod worker;
 
 use eframe::egui;
 use ntfy_desktop_native::cache::{self, Cache};
-use ntfy_desktop_native::config::{Config, MIN_WINDOW, WindowGeom};
+use ntfy_desktop_native::config::{Config, MIN_WINDOW, WindowGeom, WindowMode};
 use std::path::PathBuf;
 
 fn config_path() -> PathBuf {
@@ -56,9 +56,15 @@ fn main() -> eframe::Result {
     #[cfg(windows)]
     winapp::register(&cfg.app_name);
 
-    let popup = cfg.popup;
+    let mode = cfg.mode();
+    let borderless = mode.borderless();
     let (rgba, size) = tray::logo_rgba(tray::LOGO_64, false, false);
-    let saved = if popup { cfg.popup_window } else { cfg.window }.map(WindowGeom::clamped);
+    let saved = if borderless {
+        cfg.popup_window
+    } else {
+        cfg.window
+    }
+    .map(WindowGeom::clamped);
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(&cfg.app_name)
         .with_app_id("ntfy-desktop-native")
@@ -73,17 +79,19 @@ fn main() -> eframe::Result {
         x: Some(x),
         y: Some(y),
         ..
-    }) = saved.filter(|_| !popup)
+    }) = saved.filter(|_| !borderless)
     {
         viewport = viewport.with_position([x, y]);
     }
-    if popup {
-        // Borderless, no taskbar button, on top: opens next to the tray icon instead.
+    if borderless {
+        // Borderless, no taskbar button: opens at the tray icon or bottom right instead.
         viewport = viewport
             .with_decorations(false)
             .with_taskbar(false)
-            .with_always_on_top()
             .with_resizable(true); // by the corner grip, see App::resize_grip
+    }
+    if mode == WindowMode::Popup {
+        viewport = viewport.with_always_on_top(); // a docked window stays below others
     }
     let options = eframe::NativeOptions {
         viewport,
@@ -117,7 +125,7 @@ fn main() -> eframe::Result {
                 tray,
                 tray_rx,
                 minimized,
-                popup,
+                mode,
             })))
         }),
     )

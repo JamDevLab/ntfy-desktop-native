@@ -25,7 +25,7 @@ Eine kleine Tray-App für [ntfy](https://ntfy.sh) unter Windows und Linux. Sie a
 - **Stabile Verbindung**: verbindet sich mit Backoff neu und holt nach dem Standby verpasste Nachrichten nach.
 - **Benachrichtigungsregeln**: Mindest-Priorität, Bitte nicht stören, stumme Topics (Rechtsklick auf ein Topic) und Ruhezeiten.
 - **Anmeldung**: Zugriffstoken oder Benutzername und Passwort; Geheimnisse liegen im Passwort-Tresor des Systems (Windows-Anmeldeinformationsverwaltung, Secret Service unter Linux), nie in der Konfigurationsdatei.
-- **Popup-Modus** (optional): ein rahmenloses Fenster öffnet sich direkt über dem Tray-Symbol und schließt sich beim Klick daneben.
+- **Fensterstil** (optional): normales Fenster, rahmenloses Popup direkt über dem Tray-Symbol (schließt sich beim Klick daneben) oder rahmenloses Fenster unten rechts angedockt (bleibt bis Esc oder Tray-Symbol).
 - **Nachrichten senden**: an jedes deiner Topics senden, über die Leiste unter der Nachrichtenliste.
 - **Mehrere Server**: ntfy.sh und eigene Server parallel, Topics filterbar.
 - **Farbige Emoji-Tags**: ntfy-Tags wie `warning` erscheinen als ⚠️, mit der Emoji-Schrift des Systems.
