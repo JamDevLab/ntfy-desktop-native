@@ -117,8 +117,8 @@ pub struct App {
     /// Arrival time (egui clock) of messages still fading in, by message id. A message that
     /// arrives while the window is hidden is older than the fade by the time it shows.
     fresh: HashMap<String, f64>,
-    /// Clear in progress: start time and the topic being cleared (None = all). The cards fade
-    /// out first, then the messages go.
+    /// Clear in progress: start time and the topic being cleared (None = all). The cards slide
+    /// out and fade, their height collapses, then the messages go.
     clearing: Option<(f64, Option<String>)>,
     /// Messages that arrived while the messages tab was not visible.
     unread: usize,
@@ -996,7 +996,7 @@ impl App {
         }
         let now = ui.input(|i| i.time);
         if let Some((t0, topic)) = &self.clearing
-            && now - t0 >= f64::from(theme::ANIM_FADE)
+            && now - t0 >= f64::from(theme::ANIM_FADE + theme::ANIM_PANEL)
         {
             match topic {
                 Some(f) => self.messages.retain(|e| e.msg.topic != *f),
@@ -1006,7 +1006,7 @@ impl App {
             self.rewrite_cache();
         }
         if self.clearing.is_some() {
-            ui.ctx().request_repaint(); // only while the fade runs
+            ui.ctx().request_repaint(); // only while the animation runs
         }
         let dark = ui.visuals().dark_mode;
         let visible: Vec<&Entry> = self
@@ -1047,12 +1047,37 @@ impl App {
                 for entry in visible {
                     let mut del = false;
                     let age = self.fresh.get(&entry.msg.id).map(|t0| now - t0);
-                    let card = ui.scope(|ui| {
-                        if let Some((t0, topic)) = &self.clearing
-                            && topic.as_ref().is_none_or(|f| *f == entry.msg.topic)
-                        {
-                            let k = ((now - t0) as f32 / theme::ANIM_FADE).clamp(0.0, 1.0);
-                            ui.set_opacity(1.0 - k);
+                    // Clearing: slide right and fade (ANIM_FADE), then the height collapses
+                    // (ANIM_PANEL) so the cards below glide up.
+                    let clear_t = self
+                        .clearing
+                        .as_ref()
+                        .filter(|(_, topic)| topic.as_ref().is_none_or(|f| *f == entry.msg.topic))
+                        .map(|(t0, _)| (now - t0) as f32);
+                    let height_id = ui.make_persistent_id(("clear_height", &entry.msg.id));
+                    if let Some(el) = clear_t
+                        && el >= theme::ANIM_FADE
+                    {
+                        let k = ((el - theme::ANIM_FADE) / theme::ANIM_PANEL).clamp(0.0, 1.0);
+                        let full = ui.data(|d| d.get_temp::<f32>(height_id)).unwrap_or(0.0);
+                        let gap = ui.spacing().item_spacing.y;
+                        // The gap shrinks with the card, or it would pop away at the end.
+                        ui.spacing_mut().item_spacing.y = gap * (1.0 - k);
+                        ui.allocate_space(egui::vec2(
+                            ui.available_width(),
+                            full * (1.0 - egui::emath::easing::quadratic_in_out(k)),
+                        ));
+                        ui.spacing_mut().item_spacing.y = gap;
+                        continue;
+                    }
+                    let mut rect = ui.available_rect_before_wrap();
+                    if let Some(el) = clear_t {
+                        let k = egui::emath::easing::quadratic_in(el / theme::ANIM_FADE);
+                        rect = rect.translate(egui::vec2(rect.width() * k, 0.0));
+                    }
+                    let card = ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                        if let Some(el) = clear_t {
+                            ui.set_opacity(1.0 - (el / theme::ANIM_FADE).clamp(0.0, 1.0));
                         }
                         if let Some(age) = age {
                             let fade = (age as f32 / theme::ANIM_FADE).clamp(0.0, 1.0);
@@ -1063,6 +1088,9 @@ impl App {
                         }
                         message_card(ui, entry, &self.cfg, &self.previews, t, dark, &mut del)
                     });
+                    if clear_t.is_some() {
+                        ui.data_mut(|d| d.insert_temp(height_id, card.response.rect.height()));
+                    }
                     fire = card.inner.or(fire.take());
                     if del {
                         delete = Some((entry.server.clone(), entry.msg.id.clone()));

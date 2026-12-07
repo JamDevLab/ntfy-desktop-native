@@ -10,7 +10,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 - Einstellung "Bilder automatisch laden" (Einstellungen → Allgemein): Bild-Anhänge im sichtbaren Bereich laden ohne Klick auf "Bild anzeigen". Standardmäßig aus.
 - Benachrichtigungston pro Priorität (Einstellungen → Benachrichtigungen): pro Priorität einen Systemton oder Stumm wählen und eine Testbenachrichtigung abspielen. Die Voreinstellungen bleiben gleich. Pro Priorität ist auch eine eigene WAV-Datei möglich ("Eigene Datei…", Pfadfeld; Windows spielt sie selbst ab und zeigt den Toast stumm, Linux reicht sie an den Desktop weiter). Fehlt die Datei oder ist sie keine WAV-Datei, wird der Standardton gespielt.
-- Beim Leeren (Besen) blenden die Karten aus, bevor sie verschwinden.
+- Beim Leeren (Besen) gleiten die Karten nach rechts und blenden aus, dann klappen sie zusammen und die übrigen rücken sanft nach.
 - Symbole stammen jetzt aus Material Design Icons (Outline-Stil) statt aus Phosphor.
 - Prioritätsfarben: hoch und dringend bekommen einen farbigen Streifen und ein Etikett, dringende Karten einen leichten Rotton; unter Einstellungen → Allgemein lässt sich jede der fünf Prioritäten einzeln ein- und ausschalten und einfärben.
 - Tray-App mit nativen Benachrichtigungen unter Windows und Linux; Schließen lässt sie im Tray, `--minimized` startet versteckt.
