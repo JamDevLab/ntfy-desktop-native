@@ -42,5 +42,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Das Fenster merkt sich Größe und Position (das Popup seine Größe), gespeichert beim Ausblenden oder Beenden; das rahmenlose Popup lässt sich über einen Eck-Griff in der Größe ändern.
 - Erweitertes Senden: ein Schalter neben "Senden" blendet Titel, Priorität, Tags und eine Markdown-Checkbox ein. Nachrichten werden jetzt über die JSON-API veröffentlicht.
 - Topic-Bezeichnungen: Rechtsklick auf einen Topic-Chip, "Umbenennen…", vergibt eine Anzeige-Bezeichnung (darf mit einem Emoji beginnen). Sie erscheint auf Chips, im Menü "Mehr", auf Karten und im Senden-Dropdown; Abos und Filter nutzen weiter den echten Topic-Namen.
+- Info-Zeile in Einstellungen → Allgemein mit Version, Copyright und Lizenz; der Link führt zur Projektseite.
+- Designrichtlinien (`docs/design.md`); Abstände, Schriftgrößen und Eckenradien folgen jetzt einem 4-px-Raster und der Windows-11-Schriftskala.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

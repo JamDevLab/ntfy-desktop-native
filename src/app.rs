@@ -1098,22 +1098,19 @@ impl App {
                     }
 
                     ui.add_space(theme::GAP);
-                    ui.label(
-                        RichText::new("Copyright (C) 2026 JamDevLab").color(theme::muted(dark)),
-                    );
-                    ui.horizontal_wrapped(|ui| {
+                    // One line, never wrapped: the link is the app name (not the configurable one).
+                    ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.label(
-                            RichText::new(format!(
-                                "{} {} · AGPL-3.0-or-later · ",
-                                self.app_name,
-                                env!("CARGO_PKG_VERSION")
-                            ))
-                            .color(theme::muted(dark)),
-                        );
                         ui.hyperlink_to(
                             "ntfy-desktop-native",
                             "https://github.com/JamDevLab/ntfy-desktop-native",
+                        );
+                        ui.label(
+                            RichText::new(format!(
+                                " {} · © 2026 JamDevLab · AGPL-3.0-or-later",
+                                env!("CARGO_PKG_VERSION")
+                            ))
+                            .color(theme::muted(dark)),
                         );
                     });
                 }

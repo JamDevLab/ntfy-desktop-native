@@ -43,5 +43,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - The window remembers its size and position (and the popup its size), saved when it hides or quits; the borderless popup can be resized with a corner grip.
 - Advanced send: a toggle next to Send reveals title, priority, tags and a Markdown checkbox. Messages are now published through the JSON API.
 - Topic labels: right-click a topic chip, "Rename…", to give it a display label (may start with an emoji). Shown on chips, in the More menu, on cards and in the send dropdown; subscriptions and filters keep the real topic name.
+- About line in Settings → General with version, copyright and license; the link goes to the project page.
+- Design guidelines (`docs/design.md`); spacing, type sizes and corner radii now follow a 4 px grid and the Windows 11 type ramp.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
