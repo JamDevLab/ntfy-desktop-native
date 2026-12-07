@@ -36,6 +36,8 @@ pub struct Config {
     pub priority_colors: Vec<String>,
     /// Load previewable image attachments when their card is drawn, without a click.
     pub auto_images: bool,
+    /// Show the server name next to the topic on message cards (useful with several servers).
+    pub show_server: bool,
     /// Ask GitHub once a day whether a newer release exists (shows a notice, never installs).
     pub update_check: bool,
     /// Version whose notice the user dismissed; it does not come back.
@@ -144,6 +146,7 @@ impl Default for Config {
             popup_window: None,
             priority_colors: Vec::new(),
             auto_images: false,
+            show_server: false,
             update_check: true,
             dismissed_update: String::new(),
         }

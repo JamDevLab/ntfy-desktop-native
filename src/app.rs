@@ -1592,6 +1592,7 @@ impl App {
                     section(ui, dark, t.sec_images, |ui| {
                         ui.checkbox(&mut d.cfg.auto_images, t.auto_images)
                             .on_hover_text(t.auto_images_hint);
+                        ui.checkbox(&mut d.cfg.show_server, t.show_server);
                     });
                     if reset_size {
                         self.reset_size(ui.ctx());
@@ -2284,9 +2285,15 @@ fn message_card(
         }
         ui.horizontal_wrapped(|ui| {
             ui.label(
-                RichText::new(label.map_or_else(|| format!("#{}", msg.topic), str::to_string))
-                    .size(theme::META_SIZE)
-                    .color(muted),
+                RichText::new({
+                    let topic = label.map_or_else(|| format!("#{}", msg.topic), str::to_string);
+                    match cfg.servers.iter().find(|s| s.url == entry.server) {
+                        Some(s) if cfg.show_server => format!("{topic} · {}", s.display_name()),
+                        _ => topic,
+                    }
+                })
+                .size(theme::META_SIZE)
+                .color(muted),
             );
             if let Some(color) = marker {
                 // A tinted badge: any user color stays readable, the text keeps the text color.
