@@ -23,6 +23,23 @@ pub const PRIORITY_COLORS: [Color32; 5] = [
     Color32::from_rgb(0xe0, 0x8a, 0x1e),
     Color32::from_rgb(0xd1, 0x3b, 0x3b),
 ];
+/// Quick picks in the color popup, before the free picker.
+pub const COLOR_PRESETS: [Color32; 10] = [
+    Color32::from_rgb(0x8a, 0x8f, 0x94),
+    Color32::from_rgb(0x3b, 0x82, 0xc4),
+    ACCENT,
+    Color32::from_rgb(0x3f, 0xa3, 0x4d),
+    Color32::from_rgb(0xd4, 0xb1, 0x06),
+    Color32::from_rgb(0xe0, 0x8a, 0x1e),
+    Color32::from_rgb(0xd1, 0x3b, 0x3b),
+    Color32::from_rgb(0xc2, 0x40, 0x8c),
+    Color32::from_rgb(0x7e, 0x57, 0xc2),
+    Color32::from_rgb(0x8d, 0x6e, 0x63),
+];
+pub const SWATCH_SIZE: egui::Vec2 = egui::vec2(40.0, 20.0);
+pub const PRESET_SIZE: f32 = 24.0;
+/// Popup width: five presets per row.
+pub const PICKER_WIDTH: f32 = 5.0 * PRESET_SIZE + 4.0 * GAP;
 pub const PRIORITY_ON: [bool; 5] = [false, false, false, true, true];
 /// Background tint of urgent cards and priority badges (share of the marker color).
 pub const URGENT_TINT: f32 = 0.08;

@@ -1313,26 +1313,9 @@ impl App {
                     ui.checkbox(&mut d.cfg.resize_handle, t.resize_handle)
                         .on_hover_text(t.resize_handle_hint);
                     ui.checkbox(&mut d.cfg.autostart, t.autostart);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(t.priority_colors);
-                        for p in 1u8..=5 {
-                            let i = usize::from(p - 1);
-                            let current = theme::priority_color(p, &d.cfg.priority_colors);
-                            let mut on = current.is_some();
-                            let mut c = current.unwrap_or(theme::PRIORITY_COLORS[i]);
-                            let mut changed = ui.checkbox(&mut on, t.priorities[i]).changed();
-                            if on {
-                                changed |= ui.color_edit_button_srgba(&mut c).changed();
-                            }
-                            if changed {
-                                d.cfg.priority_colors.resize(5, String::new());
-                                d.cfg.priority_colors[i] = if on {
-                                    ntfy_desktop_native::config::to_hex([c.r(), c.g(), c.b()])
-                                } else {
-                                    "off".into()
-                                };
-                            }
-                        }
+                    ui.add_space(theme::GAP);
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(t.priority_colors).strong());
                         if !d.cfg.priority_colors.is_empty()
                             && icon_button(ui, icon::ARROW_COUNTER_CLOCKWISE, t.default_colors)
                                 .clicked()
@@ -1340,6 +1323,32 @@ impl App {
                             d.cfg.priority_colors.clear();
                         }
                     });
+                    // One row per priority: on/off, then a swatch that opens presets and a picker.
+                    egui::Grid::new("priority_colors")
+                        .num_columns(2)
+                        .spacing(egui::vec2(theme::GAP * 2.0, theme::ROW_GAP))
+                        .show(ui, |ui| {
+                            for p in (1u8..=5).rev() {
+                                let i = usize::from(p - 1);
+                                let current = theme::priority_color(p, &d.cfg.priority_colors);
+                                let mut on = current.is_some();
+                                let mut c = current.unwrap_or(theme::PRIORITY_COLORS[i]);
+                                let mut changed = ui.checkbox(&mut on, t.priorities[i]).changed();
+                                if on {
+                                    changed |= color_swatch(ui, &mut c);
+                                }
+                                ui.end_row();
+                                if changed {
+                                    d.cfg.priority_colors.resize(5, String::new());
+                                    d.cfg.priority_colors[i] = if on {
+                                        ntfy_desktop_native::config::to_hex([c.r(), c.g(), c.b()])
+                                    } else {
+                                        "off".into()
+                                    };
+                                }
+                            }
+                        });
+                    ui.add_space(theme::GAP);
                     if ui.button(t.reset_size).clicked() {
                         reset_size = true;
                     }
@@ -1820,6 +1829,53 @@ fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
         painter.galley(origin, galley, color);
     }
     resp
+}
+
+/// Color field: a rounded swatch; clicking opens preset colors and a full picker below them.
+/// Returns true when the color changed.
+fn color_swatch(ui: &mut egui::Ui, color: &mut egui::Color32) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(theme::SWATCH_SIZE, egui::Sense::click());
+    let radius = egui::CornerRadius::same(theme::CONTROL_RADIUS);
+    let stroke = if resp.hovered() {
+        ui.visuals().widgets.hovered.fg_stroke
+    } else {
+        ui.visuals().widgets.inactive.bg_stroke
+    };
+    ui.painter()
+        .rect(rect, radius, *color, stroke, egui::StrokeKind::Inside);
+    let mut changed = false;
+    egui::Popup::from_toggle_button_response(&resp)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.set_max_width(theme::PICKER_WIDTH);
+                for preset in theme::COLOR_PRESETS {
+                    let (r, swatch) = ui.allocate_exact_size(
+                        egui::Vec2::splat(theme::PRESET_SIZE),
+                        egui::Sense::click(),
+                    );
+                    let selected = preset == *color;
+                    let s = if selected || swatch.hovered() {
+                        egui::Stroke::new(2.0, ui.visuals().strong_text_color())
+                    } else {
+                        egui::Stroke::NONE
+                    };
+                    ui.painter()
+                        .rect(r, radius, preset, s, egui::StrokeKind::Inside);
+                    if swatch.clicked() {
+                        *color = preset;
+                        changed = true;
+                    }
+                }
+            });
+            ui.separator();
+            changed |= egui::widgets::color_picker::color_picker_color32(
+                ui,
+                color,
+                egui::widgets::color_picker::Alpha::Opaque,
+            );
+        });
+    changed
 }
 
 /// Single-line text field at the shared control height.
