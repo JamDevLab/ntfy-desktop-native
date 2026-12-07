@@ -17,6 +17,7 @@ use ntfy_desktop_native::ntfy::{PublishOpts, is_http_url, is_safe_link};
 use ntfy_desktop_native::popup;
 use ntfy_desktop_native::restart;
 use ntfy_desktop_native::sound;
+use ntfy_desktop_native::unread::Unread;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -133,8 +134,8 @@ pub struct App {
     download: Option<Download>,
     /// Newer release the worker found: version, release page. Shown until dismissed.
     update: Option<(String, String)>,
-    /// Messages that arrived while the messages tab was not visible.
-    unread: usize,
+    /// Messages that arrived while their topic was not visible; clears when it is viewed focused.
+    unread: Unread,
     worker: UnboundedSender<UiCommand>,
     events: Receiver<WorkerEvent>,
     tray: Tray,
@@ -259,7 +260,7 @@ impl App {
             pub_opts: PublishOpts::default(),
             messages: p.messages,
             cache: p.cache,
-            unread: 0,
+            unread: Unread::default(),
             worker: p.worker,
             events: p.events,
             tray: p.tray,
@@ -627,6 +628,7 @@ impl eframe::App for App {
             match ev {
                 WorkerEvent::Message { server, msg } => {
                     let entry = Entry { server, msg: *msg };
+                    let entry_topic = entry.msg.topic.clone();
                     if let Err(e) = self.cache.append(&entry) {
                         eprintln!("message cache: {e}");
                     }
@@ -642,7 +644,10 @@ impl eframe::App for App {
                     if self.cache.needs_compact() {
                         self.rewrite_cache();
                     }
-                    self.unread += usize::from(!(focused && self.tab == Tab::Messages));
+                    let viewing = focused
+                        && self.tab == Tab::Messages
+                        && self.topic_filter.as_ref().is_none_or(|f| *f == entry_topic);
+                    self.unread.arrived(&entry_topic, viewing);
                 }
                 WorkerEvent::Status {
                     server,
@@ -700,7 +705,7 @@ impl eframe::App for App {
             }
         }
         if focused && self.tab == Tab::Messages {
-            self.unread = 0;
+            self.unread.viewed(self.topic_filter.as_deref());
         }
         if self.mode == WindowMode::Popup && self.was_focused && !focused {
             self.hide_window(ctx);
@@ -708,7 +713,7 @@ impl eframe::App for App {
         }
         self.was_focused = focused;
         self.tray
-            .set_state(self.overall_status(), self.unread, &self.app_name);
+            .set_state(self.overall_status(), self.unread.total(), &self.app_name);
 
         // Close button hides to tray; only the tray menu quits.
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {
@@ -798,6 +803,7 @@ impl App {
         let mut edit = |op: PinOp| pin_change = Some(apply_pin_op(&topics, pinned, op));
         let muted_topics = &self.cfg.notify.muted_topics;
         let cfg = &self.cfg;
+        let unread = &self.unread;
         let mut rename = None;
         // Marker as text so mute state is not carried by color alone.
         let label_of = |topic: &str| {
@@ -829,19 +835,28 @@ impl App {
                     hovered.expansion = 0.0;
                     if !topics.is_empty() {
                         hover_fade(ui, hover_fill, |ui| {
-                            ui.selectable_value(
-                                &mut self.topic_filter,
-                                None,
+                            let selected = self.topic_filter.is_none();
+                            let resp = ui.add(chip_button(
+                                selected,
                                 chip(t.all_topics.into()),
-                            )
+                                unread.total(),
+                            ));
+                            if resp.clicked() {
+                                self.topic_filter = None;
+                            }
+                            resp
                         });
                         for (i, topic) in shown.iter().enumerate() {
                             let muted = muted_topics.iter().any(|m| m == topic);
                             let selected = self.topic_filter.as_deref() == Some(topic);
                             let resp = hover_fade(ui, hover_fill, |ui| {
                                 ui.add(
-                                    egui::Button::selectable(selected, chip(label_of(topic)))
-                                        .sense(egui::Sense::click_and_drag()),
+                                    chip_button(
+                                        selected,
+                                        chip(label_of(topic)),
+                                        unread.count(topic),
+                                    )
+                                    .sense(egui::Sense::click_and_drag()),
                                 )
                             });
                             if resp.clicked() {
@@ -898,7 +913,8 @@ impl App {
                                     format!("{} ({}) {}", t.more, more.len(), icon::CHEVRON_DOWN)
                                 }
                             });
-                            if hidden.is_some() {
+                            // Unread in the menu: the button gets the accent color like a selection.
+                            if hidden.is_some() || unread.sum(more.iter().map(String::as_str)) > 0 {
                                 text = text.color(theme::ACCENT).strong();
                             }
                             let more_resp = hover_fade(ui, hover_fill, |ui| {
@@ -923,12 +939,10 @@ impl App {
                                                     );
                                                     if ui
                                                         .add(
-                                                            egui::Button::selectable(
+                                                            chip_button(
                                                                 selected,
-                                                                (
-                                                                    label_of(topic),
-                                                                    egui::Atom::grow(),
-                                                                ),
+                                                                RichText::new(label_of(topic)),
+                                                                unread.count(topic),
                                                             )
                                                             .min_size(size),
                                                         )
@@ -2044,6 +2058,18 @@ fn time_edit(ui: &mut egui::Ui, minutes: &mut u16) {
 
 /// Gear that opens the settings. A red badge at its top right marks a server problem; the hover
 /// text and the accessible label give the status in words, so color is not the only signal.
+/// A topic chip with the unread number (accent colored) after the label, if there is any.
+fn chip_button<'a>(selected: bool, label: RichText, unread: usize) -> egui::Button<'a> {
+    if unread == 0 {
+        return egui::Button::selectable(selected, (label, egui::Atom::grow()));
+    }
+    let badge = RichText::new(ntfy_desktop_native::unread::badge(unread))
+        .size(theme::CHIP_SIZE)
+        .color(theme::ACCENT)
+        .strong();
+    egui::Button::selectable(selected, (label, egui::Atom::grow(), badge))
+}
+
 fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> bool {
     let resp = icon_button(ui, icon::COG, &format!("{}\n{status}", t.settings));
     if problem {

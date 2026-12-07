@@ -32,6 +32,7 @@ First release, not published yet.
 - Option "Always show priority 5" (Settings → Notifications): urgent messages pop up despite do not disturb and quiet hours; muted topics stay muted.
 - History size setting (Settings → Appearance): keep 50 to 1000 messages, default 100.
 - `--data-path <folder>` option for portable use: config, history and toast icon live in that folder; "Restart now" keeps it.
+- Unread count per topic: topic chips show a small number that clears when you view that topic (or "All") with the window focused.
 
 ### Security
 
