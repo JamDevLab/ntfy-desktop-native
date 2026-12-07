@@ -15,14 +15,15 @@ pub const ON_ACCENT: Color32 = Color32::WHITE;
 pub const BODY_SIZE: f32 = 14.0;
 pub const HEADING_SIZE: f32 = 18.0;
 pub const BAD: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
-/// Default marker colors for priorities 1-5; "normal" (3) has none.
-pub const PRIORITY_COLORS: [Option<Color32>; 5] = [
-    Some(Color32::from_rgb(0x8a, 0x8f, 0x94)),
-    Some(Color32::from_rgb(0x3b, 0x82, 0xc4)),
-    None,
-    Some(Color32::from_rgb(0xe0, 0x8a, 0x1e)),
-    Some(Color32::from_rgb(0xd1, 0x3b, 0x3b)),
+/// Marker colors for priorities 1-5; only `PRIORITY_ON` ones are shown unless the user turns them on.
+pub const PRIORITY_COLORS: [Color32; 5] = [
+    Color32::from_rgb(0x8a, 0x8f, 0x94),
+    Color32::from_rgb(0x3b, 0x82, 0xc4),
+    ACCENT,
+    Color32::from_rgb(0xe0, 0x8a, 0x1e),
+    Color32::from_rgb(0xd1, 0x3b, 0x3b),
 ];
+pub const PRIORITY_ON: [bool; 5] = [false, false, false, true, true];
 /// Background tint of urgent cards and priority badges (share of the marker color).
 pub const URGENT_TINT: f32 = 0.08;
 pub const BADGE_TINT: f32 = 0.22;
@@ -50,7 +51,7 @@ pub const MENU_MAX_HEIGHT: f32 = 240.0;
 /// Glyph size of frameless icon buttons; their hit area is `CONTROL_HEIGHT` square.
 pub const ICON_SIZE: f32 = 20.0;
 /// Fade of hover feedback (icon buttons, chips).
-pub const ANIM_HOVER: f32 = 0.12;
+pub const ANIM_HOVER: f32 = 0.1;
 /// Panels that open and close (send options, server cards).
 pub const ANIM_PANEL: f32 = 0.15;
 /// New message cards and the switch between messages and settings.
@@ -76,6 +77,15 @@ pub fn card_fill(dark: bool) -> Color32 {
         Color32::from_rgb(0x24, 0x28, 0x2b)
     } else {
         Color32::WHITE
+    }
+}
+
+/// Hover background: a faint wash like Fluent's subtle fill, not a solid gray block.
+pub fn hover_fill(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_white_alpha(14)
+    } else {
+        Color32::from_black_alpha(10)
     }
 }
 
@@ -134,6 +144,13 @@ fn visuals(dark: bool) -> Visuals {
     ] {
         w.corner_radius = r;
     }
+    v.widgets.hovered.weak_bg_fill = v
+        .widgets
+        .inactive
+        .weak_bg_fill
+        .lerp_to_gamma(if dark { Color32::WHITE } else { Color32::BLACK }, 0.06);
+    v.widgets.hovered.bg_stroke = v.widgets.inactive.bg_stroke;
+    v.widgets.hovered.expansion = 0.0;
     v.widgets.active.bg_fill = ACCENT;
     v.widgets.active.weak_bg_fill = ACCENT;
     v
@@ -162,15 +179,18 @@ pub fn apply(ctx: &egui::Context) {
     });
 }
 
-/// Marker color for a priority; `custom` is the user's list from the config (index = priority - 1).
+/// Marker color for a priority. `custom` is the config list (index = priority - 1):
+/// "off" hides the marker, "#rrggbb" sets it, anything else keeps the default.
 pub fn priority_color(p: u8, custom: &[String]) -> Option<Color32> {
     let i = usize::from(p.clamp(1, 5) - 1);
-    PRIORITY_COLORS[i]?;
-    custom
-        .get(i)
-        .and_then(|h| ntfy_desktop_native::config::parse_hex(h))
-        .map(|[r, g, b]| Color32::from_rgb(r, g, b))
-        .or(PRIORITY_COLORS[i])
+    match custom.get(i).map(|s| s.trim()) {
+        Some("off") => None,
+        Some(h) if ntfy_desktop_native::config::parse_hex(h).is_some() => {
+            let [r, g, b] = ntfy_desktop_native::config::parse_hex(h)?;
+            Some(Color32::from_rgb(r, g, b))
+        }
+        _ => PRIORITY_ON[i].then_some(PRIORITY_COLORS[i]),
+    }
 }
 
 /// Phosphor icon font (bundled, regular weight) plus color emoji from the system font, so no

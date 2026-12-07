@@ -755,7 +755,7 @@ impl App {
                     let chip = |text: String| RichText::new(text).size(theme::CHIP_SIZE);
                     // Hover is painted by `hover_fade` so it can fade; the menu inside keeps egui's.
                     let menu_hover = ui.visuals().widgets.hovered;
-                    let hover_fill = menu_hover.weak_bg_fill;
+                    let hover_fill = theme::hover_fill(ui.visuals().dark_mode);
                     let hovered = &mut ui.visuals_mut().widgets.hovered;
                     hovered.weak_bg_fill = egui::Color32::TRANSPARENT;
                     hovered.bg_stroke = egui::Stroke::NONE;
@@ -1287,20 +1287,22 @@ impl App {
                     ui.checkbox(&mut d.cfg.autostart, t.autostart);
                     ui.horizontal_wrapped(|ui| {
                         ui.label(t.priority_colors);
-                        for p in [1u8, 2, 4, 5] {
+                        for p in 1u8..=5 {
                             let i = usize::from(p - 1);
-                            let Some(mut c) = theme::priority_color(p, &d.cfg.priority_colors)
-                            else {
-                                continue;
-                            };
-                            if ui
-                                .color_edit_button_srgba(&mut c)
-                                .on_hover_text(t.priorities[i])
-                                .changed()
-                            {
+                            let current = theme::priority_color(p, &d.cfg.priority_colors);
+                            let mut on = current.is_some();
+                            let mut c = current.unwrap_or(theme::PRIORITY_COLORS[i]);
+                            let mut changed = ui.checkbox(&mut on, t.priorities[i]).changed();
+                            if on {
+                                changed |= ui.color_edit_button_srgba(&mut c).changed();
+                            }
+                            if changed {
                                 d.cfg.priority_colors.resize(5, String::new());
-                                d.cfg.priority_colors[i] =
-                                    ntfy_desktop_native::config::to_hex([c.r(), c.g(), c.b()]);
+                                d.cfg.priority_colors[i] = if on {
+                                    ntfy_desktop_native::config::to_hex([c.r(), c.g(), c.b()])
+                                } else {
+                                    "off".into()
+                                };
                             }
                         }
                         if !d.cfg.priority_colors.is_empty()
@@ -1762,7 +1764,7 @@ fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
         painter.rect_filled(
             rect,
             radius,
-            v.widgets.hovered.weak_bg_fill.gamma_multiply(hover),
+            theme::hover_fill(v.dark_mode).gamma_multiply(hover),
         );
         if resp.has_focus() {
             painter.rect_stroke(rect, radius, v.selection.stroke, egui::StrokeKind::Inside);
