@@ -33,5 +33,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Esc versteckt das Fenster im Tray (außer ein Textfeld oder Menü ist offen).
 - Toasts zeigen Markdown-Nachrichten als reinen Text statt mit Markup.
 - Einfache Web-Adressen in Nachrichten sind anklickbar.
+- Topics anheften: angeheftete Topics erscheinen als Filter-Chips (Rechtsklick: anheften, lösen, verschieben, oder per Drag & Drop sortieren), die übrigen liegen im Menü "Mehr". Der Button "Leeren" sitzt jetzt neben dem Suchfeld.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

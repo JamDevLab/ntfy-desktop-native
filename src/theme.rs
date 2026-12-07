@@ -23,6 +23,8 @@ pub const INPUT_MARGIN: Margin = Margin::symmetric(8, 4);
 pub const TITLE_SIZE: f32 = 15.0;
 pub const META_SIZE: f32 = 11.0;
 /// Width of the priority stripe on a card's left edge.
+/// Outline on a chip while another chip is dragged over it.
+pub const DROP_STROKE: f32 = 1.5;
 pub const STRIPE_WIDTH: f32 = 3.0;
 pub const PUBLISH_TOPIC_WIDTH: f32 = 110.0;
 /// Room left for the send button next to the message field.

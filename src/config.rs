@@ -17,6 +17,9 @@ pub struct Config {
     pub autostart: bool,
     /// Shown in the window title, tray tooltip and toasts.
     pub app_name: String,
+    /// Topics shown as chips, in order. None: all topics (until the first pin change).
+    /// Topics are identified by name only, like the message filter does.
+    pub pinned: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,6 +42,7 @@ impl Default for Config {
             popup: false,
             autostart: false,
             app_name: "ntfy Desktop Native".into(),
+            pinned: None,
         }
     }
 }
@@ -73,6 +77,52 @@ impl Server {
         }
         Some(url)
     }
+}
+
+/// A change of the pinned topic list.
+pub enum PinOp<'a> {
+    Pin(&'a str),
+    Unpin(&'a str),
+    /// Move to this index among the pinned topics (clamped).
+    MoveTo(&'a str, usize),
+}
+
+/// Splits `topics` into (pinned in order, unpinned). Names in `pinned` that are no longer topics are dropped.
+pub fn split_pinned(topics: &[&str], pinned: Option<&[String]>) -> (Vec<String>, Vec<String>) {
+    let Some(list) = pinned else {
+        return (topics.iter().map(|t| t.to_string()).collect(), Vec::new());
+    };
+    let mut shown: Vec<String> = Vec::new();
+    for t in list {
+        if topics.contains(&t.as_str()) && !shown.contains(t) {
+            shown.push(t.clone());
+        }
+    }
+    let rest = topics
+        .iter()
+        .filter(|t| !shown.iter().any(|s| s == *t))
+        .map(|t| t.to_string())
+        .collect();
+    (shown, rest)
+}
+
+/// The new pinned list after `op` (turns the implicit "all pinned" into an explicit list).
+pub fn apply_pin_op(topics: &[&str], pinned: Option<&[String]>, op: PinOp) -> Vec<String> {
+    let (mut list, _) = split_pinned(topics, pinned);
+    match op {
+        PinOp::Pin(t) if topics.contains(&t) && !list.iter().any(|p| p == t) => {
+            list.push(t.to_string());
+        }
+        PinOp::Unpin(t) => list.retain(|p| p != t),
+        PinOp::MoveTo(t, to) => {
+            if let Some(from) = list.iter().position(|p| p == t) {
+                let item = list.remove(from);
+                list.insert(to.min(list.len()), item);
+            }
+        }
+        PinOp::Pin(_) => {}
+    }
+    list
 }
 
 impl Config {
@@ -158,6 +208,66 @@ mod tests {
         assert!(!cfg.popup);
         assert!(!cfg.autostart);
         assert_eq!(cfg.app_name, "ntfy Desktop Native");
+    }
+
+    #[test]
+    fn config_without_pinned_loads_as_all_pinned() {
+        let cfg: Config = toml::from_str("language = \"de\"\n").unwrap();
+        assert_eq!(cfg.pinned, None);
+        let topics = ["a", "b"];
+        assert_eq!(
+            split_pinned(&topics, cfg.pinned.as_deref()),
+            (vec!["a".into(), "b".into()], vec![])
+        );
+    }
+
+    #[test]
+    fn pinned_roundtrips_through_toml() {
+        let cfg = Config {
+            pinned: Some(vec!["b".into(), "a".into()]),
+            ..Config::default()
+        };
+        let back: Config = toml::from_str(&toml::to_string_pretty(&cfg).unwrap()).unwrap();
+        assert_eq!(back.pinned, cfg.pinned);
+    }
+
+    #[test]
+    fn split_keeps_order_drops_missing_and_lists_rest() {
+        let topics = ["a", "b", "c", "d"];
+        let pinned: Vec<String> = ["c", "gone", "a", "c"].map(String::from).into();
+        let (shown, rest) = split_pinned(&topics, Some(&pinned));
+        assert_eq!(shown, ["c", "a"]);
+        assert_eq!(rest, ["b", "d"]);
+        assert_eq!(split_pinned(&topics, Some(&[])).1, topics);
+    }
+
+    #[test]
+    fn pin_ops() {
+        let topics = ["a", "b", "c"];
+        // First change turns None into an explicit list.
+        assert_eq!(apply_pin_op(&topics, None, PinOp::Unpin("b")), ["a", "c"]);
+        let p: Vec<String> = vec!["a".into(), "c".into()];
+        assert_eq!(
+            apply_pin_op(&topics, Some(&p), PinOp::Pin("b")),
+            ["a", "c", "b"]
+        );
+        assert_eq!(apply_pin_op(&topics, Some(&p), PinOp::Pin("a")), ["a", "c"]);
+        assert_eq!(
+            apply_pin_op(&topics, Some(&p), PinOp::Pin("zz")),
+            ["a", "c"]
+        );
+        assert_eq!(
+            apply_pin_op(&topics, Some(&p), PinOp::MoveTo("a", 1)),
+            ["c", "a"]
+        );
+        assert_eq!(
+            apply_pin_op(&topics, Some(&p), PinOp::MoveTo("c", 0)),
+            ["c", "a"]
+        );
+        assert_eq!(
+            apply_pin_op(&topics, Some(&p), PinOp::MoveTo("a", 99)),
+            ["c", "a"]
+        );
     }
 
     #[test]

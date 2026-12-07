@@ -8,7 +8,7 @@ use crate::tray::{Status, Tray, TrayCmd};
 use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
-use ntfy_desktop_native::config::{Config, Server};
+use ntfy_desktop_native::config::{Config, PinOp, Server, apply_pin_op, split_pinned};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::markdown::{self, Block, Span};
 use ntfy_desktop_native::ntfy::{is_http_url, is_safe_link};
@@ -455,38 +455,113 @@ impl App {
         let no_topics = topics.is_empty();
         let mut cleared = false;
         let mut toggle_mute = None;
+        let (shown, more) = split_pinned(&topics, self.cfg.pinned.as_deref());
+        let mut pin_change: Option<Vec<String>> = None;
+        let pinned = self.cfg.pinned.as_deref();
+        let mut edit = |op: PinOp| pin_change = Some(apply_pin_op(&topics, pinned, op));
+        let muted_topics = &self.cfg.notify.muted_topics;
+        // Marker as text so mute state is not carried by color alone.
+        let label_of = |topic: &str| {
+            if muted_topics.iter().any(|m| m == topic) {
+                format!("🔕 {topic}")
+            } else {
+                topic.to_string()
+            }
+        };
         ui.horizontal_wrapped(|ui| {
             if !topics.is_empty() {
                 ui.selectable_value(&mut self.topic_filter, None, t.all_topics);
-                for topic in &topics {
-                    let muted = self.cfg.notify.muted_topics.iter().any(|m| m == topic);
-                    // Marker as text so mute state is not carried by color alone.
-                    let label = if muted {
-                        format!("🔕 {topic}")
-                    } else {
-                        topic.to_string()
-                    };
-                    ui.selectable_value(&mut self.topic_filter, Some(topic.to_string()), label)
-                        .context_menu(|ui| {
-                            if ui.button(if muted { t.unmute } else { t.mute }).clicked() {
-                                toggle_mute = Some(topic.to_string());
-                                ui.close();
-                            }
-                        });
+                for (i, topic) in shown.iter().enumerate() {
+                    let muted = muted_topics.iter().any(|m| m == topic);
+                    let selected = self.topic_filter.as_deref() == Some(topic);
+                    let resp = ui.add(
+                        egui::Button::selectable(selected, label_of(topic))
+                            .sense(egui::Sense::click_and_drag()),
+                    );
+                    if resp.clicked() {
+                        self.topic_filter = Some(topic.clone());
+                    }
+                    resp.dnd_set_drag_payload(topic.clone());
+                    if let Some(from) = resp.dnd_hover_payload::<String>()
+                        && *from != *topic
+                    {
+                        ui.painter().rect_stroke(
+                            resp.rect,
+                            egui::CornerRadius::same(theme::CONTROL_RADIUS),
+                            egui::Stroke::new(theme::DROP_STROKE, theme::ACCENT),
+                            egui::StrokeKind::Outside,
+                        );
+                    }
+                    if let Some(from) = resp.dnd_release_payload::<String>() {
+                        edit(PinOp::MoveTo(&from, i));
+                    }
+                    resp.context_menu(|ui| {
+                        if ui.button(if muted { t.unmute } else { t.mute }).clicked() {
+                            toggle_mute = Some(topic.clone());
+                            ui.close();
+                        }
+                        if ui.button(t.unpin).clicked() {
+                            edit(PinOp::Unpin(topic));
+                            ui.close();
+                        }
+                        if i > 0 && ui.button(t.move_left).clicked() {
+                            edit(PinOp::MoveTo(topic, i - 1));
+                            ui.close();
+                        }
+                        if i + 1 < shown.len() && ui.button(t.move_right).clicked() {
+                            edit(PinOp::MoveTo(topic, i + 1));
+                            ui.close();
+                        }
+                    });
+                }
+                if !more.is_empty() {
+                    // Name the selected topic on the button when it is hidden in the menu.
+                    let hidden = self.topic_filter.as_ref().filter(|f| more.contains(f));
+                    // The default font has no dropdown arrow glyph, so the count marks the menu.
+                    let mut text = egui::RichText::new(match hidden {
+                        Some(f) => f.clone(),
+                        None => format!("{} ({})", t.more, more.len()),
+                    });
+                    if hidden.is_some() {
+                        text = text.color(theme::ACCENT).strong();
+                    }
+                    ui.menu_button(text, |ui| {
+                        for topic in &more {
+                            ui.horizontal(|ui| {
+                                let selected = self.topic_filter.as_ref() == Some(topic);
+                                if ui.selectable_label(selected, label_of(topic)).clicked() {
+                                    self.topic_filter = Some(topic.clone());
+                                    ui.close();
+                                }
+                                if ui.small_button(t.pin).clicked() {
+                                    edit(PinOp::Pin(topic));
+                                    ui.close();
+                                }
+                            });
+                        }
+                    });
                 }
             }
+        });
+        // Clear sits beside the search box: in the wrapping chip row it was squeezed by the chips.
+        ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if !self.messages.is_empty() && ui.button(t.clear).clicked() {
                     self.messages.clear();
                     cleared = true;
                 }
+                ui.add(
+                    input(&mut self.search)
+                        .hint_text(t.search_hint)
+                        .desired_width(f32::INFINITY),
+                );
             });
         });
-        ui.add(
-            input(&mut self.search)
-                .hint_text(t.search_hint)
-                .desired_width(f32::INFINITY),
-        );
+        if let Some(list) = pin_change {
+            let mut cfg = self.cfg.clone();
+            cfg.pinned = Some(list);
+            self.apply_config(cfg);
+        }
         if let Some(topic) = toggle_mute {
             let mut cfg = self.cfg.clone();
             let muted = &mut cfg.notify.muted_topics;

@@ -34,5 +34,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Esc hides the window to the tray (unless a text field or menu is open).
 - Toasts show Markdown messages as plain text instead of raw markup.
 - Bare web addresses in messages are clickable.
+- Pin topics: pinned topics show as filter chips (right-click: pin, unpin, move, or drag to reorder), the rest sit in a "More" menu. The Clear button moved next to the search box.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
