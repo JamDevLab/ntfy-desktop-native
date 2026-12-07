@@ -6,68 +6,39 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+First release, not published yet.
+
 ### Added
 
-- Download button next to an attachment: saves it to the Downloads folder (up to 100 MB, never overwrites, safe file name, login only for the originating server), then offers "Open folder".
-- Right-click on a message: "Copy text" (title and message as plain text) and, if the message has a click link, "Copy link".
-- Update check (Settings → General, on by default): once a day the app asks GitHub for the latest release and shows a small notice with a link and a dismiss button in the message list. No toast, nothing is downloaded or installed.
-- Option "Show server name next to the topic" under Settings → Appearance.
-- New flat app icon: a bell inside a speech bubble.
-- Debian/Ubuntu package (`.deb`, built with cargo-deb) with desktop entry and icons; the release workflow attaches it.
-- Settings are split into four tabs (Server, Notifications, Appearance, General) with grouped cards; the tab bar stays on one line and the way back is an icon button.
-- Setting "Load images automatically" (Settings → General): image attachments in view load without clicking "Show image". Off by default.
-- Notification sound per priority (Settings → Notifications): pick a system sound or silence for each priority and play a test notification. Defaults are unchanged. Each priority can also use a custom WAV file ("Custom file…", path field; Windows plays it itself with a silent toast, Linux passes it to the desktop). A missing or non-WAV file falls back to the default sound.
-- Clearing messages (broom): the cards slide right and fade out, then collapse so the remaining ones glide up.
-- Icons are Material Design Icons (outline style) instead of Phosphor.
-- Priority colors: high and urgent get a colored stripe and badge, urgent cards a light red tint; under Settings → General each of the five priorities can be turned on or off and given its own color.
-- Tray app with native notifications on Windows and Linux; closing the window keeps it in the tray, `--minimized` starts hidden.
-- Subscriptions to several ntfy servers and topics, with reconnect and catch-up after standby.
-- Notification rules: minimum priority, do not disturb (also in the tray menu), quiet hours.
-- Message list with color emoji tags, priority, links, actions and attachments; light and dark mode.
-- Message cards are tighter: less padding, 4 px between cards and rows.
-- English and German interface.
+- Tray app with native notifications on Windows (toasts) and Linux (D-Bus); closing the window keeps it in the tray, `--minimized` starts hidden, optional start with the system.
+- Subscriptions to several ntfy servers and topics, with reconnect and catch-up after standby; the history (last 500 messages) survives restarts.
 - Login with access token or username and password, stored in the system credential store.
-- Resize handle setting (off by default) for the borderless window styles; it takes its own corner so content never sits under it. "Reset size" restores the default size at once and forgets the saved geometry.
-- Window style setting: normal window, popup at the tray icon, or borderless window docked at the bottom right that does not hide when it loses focus. Replaces the popup checkbox; old configs keep working.
-- Option to start with the system (hidden in the tray).
-- Message history survives restarts (last 500 messages); messages sent while the app was closed are fetched on start.
-- Bell logo for the tray (grey when offline, red dot for unread), window, toasts and the Windows exe.
-- Configurable app name (window title, tray tooltip, toasts), applied after a restart.
-- Settings are split into Server, Notifications and General tabs; the Save button stays visible and nothing needs scrolling.
-- Mute notifications per topic: right-click a topic in the message list (muted topics show a bell-slash icon).
-- Send messages from the app: topic dropdown, message field and Send button below the message list; errors such as 401/403 show inline.
-- Own messages sent from the app no longer pop up as a toast.
-- Search field above the message list (title, text and topic).
-- The Clear button next to the search field is a broom icon with hover text.
-- Unread count in the tray tooltip.
-- Gear button at the end of the topic chips opens the settings; a red badge on it marks a server problem, and its hover text gives the status in words (with per-server errors). No tab bar or status dot any more: the message list is the main view, and settings have a back button with the sub-tabs on the same row (Esc also goes back).
-- Tray menu: Settings (opens the window on the settings view) and Reconnect.
-- Action buttons from ntfy messages (view, http, copy) on cards and in toasts; hover shows the target or the text to copy.
-- Messages with Markdown render formatted (headings, lists, bold, italic, code, links).
-- Image attachments can be previewed on demand with a "Show image" button.
-- Lower memory use: image previews are freed when the window hides, and the emoji font is mapped instead of read into memory.
-- Polished message cards: compact rows, priority stripe and consistent spacing.
-- Delete a single message: right-click the card and choose Delete.
-- Esc hides the window to the tray (unless a text field or menu is open).
-- Toasts show Markdown messages as plain text instead of raw markup.
-- Bare web addresses in messages are clickable.
-- Pin topics: pinned topics show as filter chips (right-click: pin, unpin, move, or drag to reorder), the rest sit in a "More" menu. The Clear button moved next to the search box.
-- UI controls use the Phosphor icon font (bundled, MIT) instead of emoji and text symbols; icon-only buttons have a tooltip and an accessible label.
-- Compact topic chips (smaller padding and font, also "All"); the "More" menu has a drop-down icon, rows of equal height with a pin icon button, and the selected topic highlighted.
-- Copyright line in the About section of the General tab.
-- Optional server name (alias) shown in the publish dropdown, the status tooltip and the settings cards instead of the address.
-- The window remembers its size and position (and the popup its size), saved when it hides or quits; borderless windows can be resized with an optional corner grip.
-- Advanced send: a toggle next to Send reveals title, priority, tags and a Markdown checkbox. Messages are now published through the JSON API. When open, the message field becomes a multiline box above the send row (Enter adds a line, Ctrl+Enter sends).
-- Topic labels: right-click a topic chip, "Rename…", to give it a display label (may start with an emoji). Shown on chips, in the More menu, on cards and in the send dropdown; subscriptions and filters keep the real topic name.
-- About line in Settings → General with version, copyright and license; the link goes to the project page.
-- Design guidelines (`docs/design.md`); spacing, type sizes and corner radii now follow a 4 px grid and the Windows 11 type ramp.
-- Server cards in the settings collapse; the header shows the name and status color. With several servers only a newly added one starts open.
-- Docked window style sits flush in the bottom right corner of the work area (no gap).
-- "Restart now" button next to the restart hints: saves, relaunches the app visibly and quits the old instance.
-- Icon buttons (gear, clear, send options, pin) are frameless with larger, centered icons; hover fades in a soft background and the accent color.
-- Exactly 4 px between message cards (it was 12 px).
-- The "More" menu scrolls with the mouse wheel when it has many topics.
-- The send options toggle shows a collapse icon while open ("Hide options"); the bar row stays in place, and the options slide open and closed.
-- Subtle animations (120 to 200 ms, none while idle): server cards expand and collapse, new messages fade in, topic chips fade on hover, and the view fades when switching between messages and settings.
+- Notification rules: minimum priority, do not disturb (also in the tray menu), muted topics (right-click a topic) and quiet hours.
+- Notification sound per priority: a system sound, silence, or a custom WAV file, with a test button. A missing or non-WAV file falls back to the default sound.
+- Message list with color emoji tags, priority stripes and badges, Markdown, clickable links, search, unread count in the tray tooltip, delete a single message, clear all or one topic (animated).
+- Priority colors: every non-default priority has a configurable color that can be switched off.
+- Actions from messages: `view`, `http` and `copy` buttons on cards and in toasts; the hover text shows method and URL, or the text to copy.
+- Attachments: on-demand image preview (or automatic, Settings → Appearance) and a download button that saves to the Downloads folder (up to 100 MB, never overwrites, safe file name, login only for the originating server) and offers "Open folder".
+- Right-click on a message: "Copy text" and, for messages with a click link, "Copy link".
+- Topics: pin them as filter chips (reorder by drag or menu), rename them with a label (emoji allowed), mute them, optionally show the server name next to the topic.
+- Send messages from the app: topic dropdown and message field, plus title, priority, tags and Markdown under a toggle (Ctrl+Enter sends in the multiline box). Own messages do not pop up as a toast.
+- Window style: normal window, popup at the tray icon, or borderless window docked at the bottom right; optional resize handle, "Reset size", and the window remembers its size and position.
+- Settings in four tabs (Server, Notifications, Appearance, General) that fit without scrolling; a gear on the message list opens them and a red badge marks a server problem. Optional server names, configurable app name, language (English or German), "Restart now" button.
+- Update check (Settings → General, on by default): once a day the app asks GitHub for the latest release and shows a notice with a link and a dismiss button. Nothing is downloaded or installed.
+- Windows installer (per user, no admin rights, optional desktop shortcut, uninstaller that keeps your data) and a portable zip; Debian/Ubuntu package (`.deb`) with desktop entry and icons.
+- Flat app icon (a bell inside a speech bubble) as exe icon, window, tray and toast logo; Material Design Icons for the interface (Apache-2.0).
+- Light and dark mode, subtle animations (120 to 200 ms, none while idle) and design guidelines in `docs/design.md`.
+
+### Security
+
+- Links from messages open only if they are `http`, `https` or `mailto`; `file:` and bare paths never do.
+- An `http` action button aimed at `localhost`, a private network, link-local or CGNAT address, `*.local`, `*.lan`, `*.home.arpa` or a host without a dot asks for confirmation first (method and URL shown in the app; toast buttons open the window for it). A public name that resolves to a private address is not detected.
+- The server login is sent only to the exact origin of the server and its `/file/` path, never to other hosts in attachment links or redirects.
+- Downloads: file names are cleaned (no paths, device names or forbidden characters), files with executable or script extensions get `.download` appended, Windows gets the Mark of the Web (`Zone.Identifier`), the response must start within 30 s, and every chunk has its own timeout.
+- Message fields are capped (message 16 KB, title 1 KB, 20 tags of 64 bytes, 3 actions) and the stream parser keeps a 1 MB line limit with linear-time scanning, so one huge message cannot freeze the app.
+- Single instance: on Linux a Unix socket in `$XDG_RUNTIME_DIR` (private to the user) replaces the shared TCP port; on Windows the handshake carries the user name so another user's instance is not mistaken for yours.
+- On Linux, `config.toml` and `messages.jsonl` are created with owner-only permissions (0600), including their temp files.
+- Toast text is escaped on Linux so a message cannot inject notification markup.
+- Release builds use `--locked`; `cargo-deb` is pinned to an exact version.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
