@@ -49,6 +49,8 @@ pub const BADGE_TINT: f32 = 0.22;
 pub const CARD_RADIUS: u8 = 8;
 pub const CONTROL_RADIUS: u8 = 4;
 pub const GAP: f32 = 8.0;
+/// Settings controls sit this far right of their group heading.
+pub const SECTION_INDENT: i8 = 12;
 /// Space between rows inside a message card, and between cards.
 pub const ROW_GAP: f32 = 4.0;
 pub const CARD_GAP: f32 = 4.0;

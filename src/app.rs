@@ -1260,7 +1260,7 @@ impl App {
             .auto_shrink(false)
             .show(ui, |ui| match self.settings_tab {
                 SettingsTab::Server => {
-                    ui.heading(t.servers);
+                    section_heading(ui, t.servers);
                     let mut remove = None;
                     let mut forget = None;
                     let d = &mut self.draft;
@@ -2174,10 +2174,28 @@ fn input(text: &mut String) -> egui::TextEdit<'_> {
 }
 
 /// A small heading and a card below it: one group of settings.
-fn section(ui: &mut egui::Ui, dark: bool, title: &str, add: impl FnOnce(&mut egui::Ui)) {
-    ui.label(RichText::new(title).strong());
-    card(ui, dark, None, add);
-    ui.add_space(theme::GAP);
+/// Settings group: a heading and its controls indented below it, no frame.
+fn section(ui: &mut egui::Ui, _dark: bool, title: &str, add: impl FnOnce(&mut egui::Ui)) {
+    section_heading(ui, title);
+    egui::Frame::new()
+        .inner_margin(egui::Margin {
+            left: theme::SECTION_INDENT,
+            ..Default::default()
+        })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+    ui.add_space(theme::GAP * 2.0);
+}
+
+fn section_heading(ui: &mut egui::Ui, title: &str) {
+    ui.label(
+        RichText::new(title)
+            .size(theme::META_SIZE)
+            .strong()
+            .color(theme::muted(ui.visuals().dark_mode)),
+    );
 }
 
 /// Two-column grid for label and control, so the controls of a card line up.
