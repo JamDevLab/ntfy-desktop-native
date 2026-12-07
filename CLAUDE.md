@@ -25,7 +25,7 @@ sh tools/make-icons.sh                       # assets/icon-*.png and icon.ico fr
   - `ntfy.rs`: message model with field caps, `LineBuffer` (NDJSON stream parsing), `Backoff`, link and action rules (`is_safe_link`, `is_local_target`, `Action::needs_confirm`).
   - `filter.rs`: whether a message shows a popup (priority, DND, muted topics, quiet hours).
   - `emoji.rs`, `markdown.rs`: ntfy tags to emojis; the small Markdown subset.
-  - `config.rs`: TOML settings; `cache.rs`: message history (JSON Lines, trimmed to 500); `private.rs`: owner-only files (0600).
+  - `config.rs`: TOML settings; `cache.rs`: message history (JSON Lines, trimmed to `history_limit`, default 100); `private.rs`: owner-only files (0600).
   - `popup.rs`: popup window position; `restart.rs`: relaunch arguments; `sound.rs`: sound per priority; `update.rs`: version comparison.
   - `download.rs`: attachment file names, `.download` suffix, Mark of the Web content; `preview.rs`: when an image may carry the login, decoding.
 - Binary (`src/main.rs` + modules), GUI and I/O:

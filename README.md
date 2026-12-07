@@ -26,7 +26,7 @@ A small tray app for [ntfy](https://ntfy.sh) on Windows and Linux. It subscribes
 
 - **Native notifications**: Windows toasts and Linux desktop notifications (D-Bus), with action buttons.
 - **Tray first**: closing the window keeps it running in the tray; `--minimized` starts hidden, and an option starts it with the system.
-- **Reliable stream**: reconnects with backoff and fetches missed messages after standby; the history survives restarts (last 500 messages).
+- **Reliable stream**: reconnects with backoff and fetches missed messages after standby; the history survives restarts (last 100 messages by default, 50 to 1000 in Settings).
 - **Notification rules**: minimum priority, do not disturb (also in the tray menu), muted topics (right-click a topic) and quiet hours.
 - **Sounds per priority**: pick a system sound or silence for each priority, or your own WAV file.
 - **Login**: access token or username and password; secrets are kept in the system credential store (Windows Credential Manager, Secret Service on Linux), never in the config file.

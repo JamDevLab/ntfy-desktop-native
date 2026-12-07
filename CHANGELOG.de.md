@@ -11,7 +11,7 @@ Erstes Release, noch nicht veröffentlicht.
 ### Neu
 
 - Tray-App mit nativen Benachrichtigungen unter Windows (Toasts) und Linux (D-Bus); Schließen des Fensters lässt sie im Tray weiterlaufen, `--minimized` startet versteckt, optional mit dem System starten.
-- Abos auf mehrere ntfy-Server und Topics, mit Neuverbindung und Nachholen nach dem Standby; der Verlauf (letzte 500 Nachrichten) bleibt über Neustarts erhalten.
+- Abos auf mehrere ntfy-Server und Topics, mit Neuverbindung und Nachholen nach dem Standby; der Verlauf (standardmäßig die letzten 100 Nachrichten, einstellbar unter Einstellungen → Darstellung) bleibt über Neustarts erhalten.
 - Anmeldung mit Zugriffstoken oder Benutzername und Passwort, abgelegt im Passwort-Tresor des Systems.
 - Benachrichtigungsregeln: Mindest-Priorität, Bitte nicht stören (auch im Tray-Menü), stumme Topics (Rechtsklick auf ein Topic) und Ruhezeiten.
 - Ton pro Priorität: ein Systemton, Stille oder eine eigene WAV-Datei, mit Test-Knopf. Eine fehlende oder keine WAV-Datei fällt auf den Standardton zurück.
@@ -30,6 +30,7 @@ Erstes Release, noch nicht veröffentlicht.
 - Hell- und Dunkelmodus, dezente Animationen (120 bis 200 ms, keine im Leerlauf) und Design-Richtlinien in `docs/design.md`.
 - Nachhol-Zusammenfassung: Nachrichten, die im Standby oder bei geschlossener App verpasst wurden, erscheinen als ein Toast ("N neue Nachrichten während deiner Abwesenheit") statt als ein Toast pro Nachricht; im Verlauf bleiben alle.
 - Option "Priorität 5 immer anzeigen" (Einstellungen → Benachrichtigungen): dringende Nachrichten erscheinen trotz Nicht stören und Ruhezeiten; stummgeschaltete Topics bleiben stumm.
+- Einstellung für die Verlaufsgröße (Einstellungen → Darstellung): 50 bis 1000 Nachrichten, Standard 100.
 
 ### Sicherheit
 

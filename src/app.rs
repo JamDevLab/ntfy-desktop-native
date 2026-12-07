@@ -8,7 +8,7 @@ use crate::theme;
 use crate::tray::{Status, Tray, TrayCmd};
 use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
-use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
+use ntfy_desktop_native::cache::{self, Cache, Entry};
 use ntfy_desktop_native::config::{Config, PinOp, Server, WindowGeom, apply_pin_op, split_pinned};
 use ntfy_desktop_native::config::{DEFAULT_WINDOW, WindowMode};
 use ntfy_desktop_native::emoji::split_tags;
@@ -288,6 +288,11 @@ impl App {
             cfg.clone(),
             cache::newest_ids(&self.messages),
         )); // worker gone only on shutdown
+        if cache::limit(cfg.history_limit) != self.cache.limit() {
+            self.cache.set_limit(cfg.history_limit);
+            self.messages.truncate(self.cache.limit());
+            self.rewrite_cache();
+        }
         self.draft = Draft::from(&cfg);
         self.cfg = cfg;
     }
@@ -633,7 +638,7 @@ impl eframe::App for App {
                         self.fresh.insert(entry.msg.id.clone(), now);
                     }
                     self.messages.push_front(entry);
-                    self.messages.truncate(MAX_MESSAGES);
+                    self.messages.truncate(self.cache.limit());
                     if self.cache.needs_compact() {
                         self.rewrite_cache();
                     }
@@ -1635,6 +1640,22 @@ impl App {
                         ui.checkbox(&mut d.cfg.auto_images, t.auto_images)
                             .on_hover_text(t.auto_images_hint);
                         ui.checkbox(&mut d.cfg.show_server, t.show_server);
+                        settings_grid("history").show(ui, |ui| {
+                            ui.label(t.history_limit)
+                                .on_hover_text(t.history_limit_hint);
+                            egui::ComboBox::from_id_salt("history_limit")
+                                .selected_text(d.cfg.history_limit.to_string())
+                                .show_ui(ui, |ui| {
+                                    for n in cache::LIMITS {
+                                        ui.selectable_value(
+                                            &mut d.cfg.history_limit,
+                                            n,
+                                            n.to_string(),
+                                        );
+                                    }
+                                });
+                            ui.end_row();
+                        });
                     });
                     if reset_size {
                         self.reset_size(ui.ctx());

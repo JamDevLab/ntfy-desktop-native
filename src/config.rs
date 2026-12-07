@@ -42,6 +42,8 @@ pub struct Config {
     pub update_check: bool,
     /// Version whose notice the user dismissed; it does not come back.
     pub dismissed_update: String,
+    /// Messages kept in the history (and the cache file); see `cache::limit`.
+    pub history_limit: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +151,7 @@ impl Default for Config {
             show_server: false,
             update_check: true,
             dismissed_update: String::new(),
+            history_limit: crate::cache::DEFAULT_LIMIT,
         }
     }
 }
@@ -302,6 +305,14 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(".tools/test")
             .join(name)
+    }
+
+    #[test]
+    fn old_files_get_the_default_history_limit() {
+        let cfg: Config = toml::from_str("update_check = false\n").unwrap();
+        assert_eq!(cfg.history_limit, 100);
+        let cfg: Config = toml::from_str("history_limit = 250\n").unwrap();
+        assert_eq!(cfg.history_limit, 250);
     }
 
     #[test]

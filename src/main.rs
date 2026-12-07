@@ -116,7 +116,7 @@ fn main() -> eframe::Result {
                 instance::listen(l, tray_tx, cc.egui_ctx.clone());
             }
             let (ev_tx, events) = std::sync::mpsc::channel();
-            let (cache, messages) = Cache::open(cache_path());
+            let (cache, messages) = Cache::open(cache_path(), cfg.history_limit);
             let since = cache::newest_ids(&messages);
             let worker = worker::spawn(cfg.clone(), since, ev_tx, cc.egui_ctx.clone());
             Ok(Box::new(app::App::new(app::Parts {

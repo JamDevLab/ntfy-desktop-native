@@ -6,10 +6,15 @@ use std::collections::{HashMap, VecDeque};
 use std::io::Write;
 use std::path::PathBuf;
 
-/// Messages kept; older ones drop out.
-pub const MAX_MESSAGES: usize = 500;
-/// The file is compacted once it holds this many lines.
-const COMPACT_AT: usize = 2 * MAX_MESSAGES;
+/// Messages kept unless the setting says otherwise.
+pub const DEFAULT_LIMIT: usize = 100;
+/// Choices in the settings.
+pub const LIMITS: [usize; 5] = [50, 100, 250, 500, 1000];
+
+/// The setting made safe: a hand-edited 0 or huge value must not empty or bloat the history.
+pub fn limit(setting: usize) -> usize {
+    setting.clamp(10, 10_000)
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -21,12 +26,14 @@ pub struct Entry {
 pub struct Cache {
     path: PathBuf,
     lines: usize,
+    /// Messages kept; older ones drop out.
+    limit: usize,
 }
 
 impl Cache {
-    /// Reads the file; returns up to `MAX_MESSAGES` entries, newest first.
+    /// Reads the file; returns up to `limit` entries, newest first.
     /// A missing file is empty and a broken line is skipped, so this never fails.
-    pub fn open(path: PathBuf) -> (Self, VecDeque<Entry>) {
+    pub fn open(path: PathBuf, limit: usize) -> (Self, VecDeque<Entry>) {
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         crate::private::restrict(&path); // files of older versions were created world-readable
         let lines = text.lines().count();
@@ -35,8 +42,9 @@ impl Cache {
             .filter_map(|l| serde_json::from_str(l).ok())
             .collect();
         entries.make_contiguous().reverse();
-        entries.truncate(MAX_MESSAGES);
-        (Self { path, lines }, entries)
+        let limit = self::limit(limit);
+        entries.truncate(limit);
+        (Self { path, lines, limit }, entries)
     }
 
     pub fn append(&mut self, entry: &Entry) -> std::io::Result<()> {
@@ -54,8 +62,18 @@ impl Cache {
         Ok(())
     }
 
+    /// The file is compacted once it holds twice the limit in lines.
     pub fn needs_compact(&self) -> bool {
-        self.lines >= COMPACT_AT
+        self.lines >= 2 * self.limit
+    }
+
+    /// Changes the limit; the caller trims its list to `limit()` and rewrites the file.
+    pub fn set_limit(&mut self, limit: usize) {
+        self.limit = self::limit(limit);
+    }
+
+    pub fn limit(&self) -> usize {
+        self.limit
     }
 
     /// Replaces the file with `entries` (newest first), via a temp file so a crash keeps the old one.
@@ -117,11 +135,11 @@ mod tests {
     #[test]
     fn append_then_open_returns_newest_first() {
         let p = path("cache_roundtrip");
-        let (mut c, loaded) = Cache::open(p.clone());
+        let (mut c, loaded) = Cache::open(p.clone(), 100);
         assert!(loaded.is_empty());
         c.append(&entry("a", "m1")).unwrap();
         c.append(&entry("a", "m2")).unwrap();
-        let (_, loaded) = Cache::open(p.clone());
+        let (_, loaded) = Cache::open(p.clone(), 100);
         assert_eq!(loaded[0].msg.id, "m2");
         assert_eq!(loaded[1].msg.id, "m1");
         std::fs::remove_file(p).unwrap();
@@ -132,44 +150,56 @@ mod tests {
         let p = path("cache_broken");
         let good = serde_json::to_string(&entry("a", "m1")).unwrap();
         std::fs::write(&p, format!("garbage\n{good}\n{{\"server\":1}}\n")).unwrap();
-        let (_, loaded) = Cache::open(p.clone());
+        let (_, loaded) = Cache::open(p.clone(), 100);
         assert_eq!(loaded.len(), 1);
         std::fs::remove_file(p).unwrap();
     }
 
     #[test]
-    fn open_keeps_only_the_newest_500() {
+    fn open_keeps_only_the_newest_limit() {
         let p = path("cache_limit");
-        let (mut c, _) = Cache::open(p.clone());
-        for i in 0..COMPACT_AT - 1 {
+        let (mut c, _) = Cache::open(p.clone(), 100);
+        for i in 0..2 * 100 - 1 {
             c.append(&entry("a", &format!("m{i}"))).unwrap();
         }
         assert!(!c.needs_compact());
         c.append(&entry("a", "last")).unwrap();
         assert!(c.needs_compact());
-        let (mut c, loaded) = Cache::open(p.clone());
-        assert_eq!(loaded.len(), MAX_MESSAGES);
+        let (mut c, loaded) = Cache::open(p.clone(), 100);
+        assert_eq!(loaded.len(), 100);
         assert_eq!(loaded[0].msg.id, "last");
         c.rewrite(&loaded).unwrap();
         assert!(!c.needs_compact());
-        let (_, again) = Cache::open(p.clone());
+        let (_, again) = Cache::open(p.clone(), 100);
         assert_eq!(again, loaded);
         c.rewrite(&VecDeque::new()).unwrap();
-        assert!(Cache::open(p.clone()).1.is_empty());
+        assert!(Cache::open(p.clone(), 100).1.is_empty());
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn limit_is_clamped_and_changeable() {
+        assert_eq!(limit(0), 10);
+        assert_eq!(limit(500), 500);
+        assert_eq!(limit(usize::MAX), 10_000);
+        let p = path("cache_set_limit");
+        let (mut c, _) = Cache::open(p, 50);
+        assert!(!c.needs_compact());
+        c.set_limit(10);
+        assert_eq!(c.limit(), 10);
     }
 
     #[test]
     fn remove_drops_one_message_and_survives_a_rewrite() {
         let p = path("cache_remove");
-        let (mut c, _) = Cache::open(p.clone());
+        let (mut c, _) = Cache::open(p.clone(), 100);
         let mut entries: VecDeque<Entry> =
             [entry("a", "m2"), entry("b", "m2"), entry("a", "m1")].into();
         c.rewrite(&entries).unwrap();
         assert!(remove(&mut entries, "a", "m2")); // same id on another server stays
         assert!(!remove(&mut entries, "a", "m2"));
         c.rewrite(&entries).unwrap();
-        let (_, loaded) = Cache::open(p.clone());
+        let (_, loaded) = Cache::open(p.clone(), 100);
         assert_eq!(loaded, entries);
         assert_eq!(loaded.len(), 2);
         std::fs::remove_file(p).unwrap();

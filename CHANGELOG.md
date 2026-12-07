@@ -11,7 +11,7 @@ First release, not published yet.
 ### Added
 
 - Tray app with native notifications on Windows (toasts) and Linux (D-Bus); closing the window keeps it in the tray, `--minimized` starts hidden, optional start with the system.
-- Subscriptions to several ntfy servers and topics, with reconnect and catch-up after standby; the history (last 500 messages) survives restarts.
+- Subscriptions to several ntfy servers and topics, with reconnect and catch-up after standby; the history (last 100 messages by default, adjustable in Settings → Appearance) survives restarts.
 - Login with access token or username and password, stored in the system credential store.
 - Notification rules: minimum priority, do not disturb (also in the tray menu), muted topics (right-click a topic) and quiet hours.
 - Notification sound per priority: a system sound, silence, or a custom WAV file, with a test button. A missing or non-WAV file falls back to the default sound.
@@ -30,6 +30,7 @@ First release, not published yet.
 - Light and dark mode, subtle animations (120 to 200 ms, none while idle) and design guidelines in `docs/design.md`.
 - Catch-up summary: messages missed during standby or while the app was closed show as one toast ("N new messages while you were away") instead of one toast each; they all stay in the history.
 - Option "Always show priority 5" (Settings → Notifications): urgent messages pop up despite do not disturb and quiet hours; muted topics stay muted.
+- History size setting (Settings → Appearance): keep 50 to 1000 messages, default 100.
 
 ### Security
 
