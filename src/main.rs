@@ -86,7 +86,7 @@ fn main() -> eframe::Result {
         // Built here because Windows needs the tray on the thread that runs the event loop.
         Box::new(move |cc| {
             theme::apply(&cc.egui_ctx);
-            theme::load_emoji_font(&cc.egui_ctx);
+            theme::load_fonts(&cc.egui_ctx);
             let t = i18n::strings(&cfg.language);
             let (tray, tray_tx, tray_rx) =
                 tray::Tray::new(t, &cfg.app_name, cfg.notify.dnd, cc.egui_ctx.clone())?;

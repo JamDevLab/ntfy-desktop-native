@@ -7,6 +7,7 @@ use crate::theme;
 use crate::tray::{Status, Tray, TrayCmd};
 use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
+use egui_phosphor::regular as icon;
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
 use ntfy_desktop_native::config::{Config, PinOp, Server, apply_pin_op, split_pinned};
 use ntfy_desktop_native::emoji::split_tags;
@@ -463,7 +464,7 @@ impl App {
         // Marker as text so mute state is not carried by color alone.
         let label_of = |topic: &str| {
             if muted_topics.iter().any(|m| m == topic) {
-                format!("🔕 {topic}")
+                format!("{} {topic}", icon::BELL_SLASH)
             } else {
                 topic.to_string()
             }
@@ -500,7 +501,10 @@ impl App {
                             toggle_mute = Some(topic.clone());
                             ui.close();
                         }
-                        if ui.button(t.unpin).clicked() {
+                        if ui
+                            .button(format!("{} {}", icon::PUSH_PIN_SLASH, t.unpin))
+                            .clicked()
+                        {
                             edit(PinOp::Unpin(topic));
                             ui.close();
                         }
@@ -517,10 +521,9 @@ impl App {
                 if !more.is_empty() {
                     // Name the selected topic on the button when it is hidden in the menu.
                     let hidden = self.topic_filter.as_ref().filter(|f| more.contains(f));
-                    // The default font has no dropdown arrow glyph, so the count marks the menu.
                     let mut text = egui::RichText::new(match hidden {
                         Some(f) => f.clone(),
-                        None => format!("{} ({})", t.more, more.len()),
+                        None => format!("{} ({}) {}", t.more, more.len(), icon::CARET_DOWN),
                     });
                     if hidden.is_some() {
                         text = text.color(theme::ACCENT).strong();
@@ -533,7 +536,7 @@ impl App {
                                     self.topic_filter = Some(topic.clone());
                                     ui.close();
                                 }
-                                if ui.small_button(t.pin).clicked() {
+                                if icon_button(ui, icon::PUSH_PIN, t.pin).clicked() {
                                     edit(PinOp::Pin(topic));
                                     ui.close();
                                 }
@@ -552,7 +555,7 @@ impl App {
                 }
                 ui.add(
                     input(&mut self.search)
-                        .hint_text(t.search_hint)
+                        .hint_text(format!("{} {}", icon::MAGNIFYING_GLASS, t.search_hint))
                         .desired_width(f32::INFINITY),
                 );
             });
@@ -883,7 +886,10 @@ impl App {
                 edit.request_focus();
             }
             send |= ui
-                .add_enabled(!self.pub_sending, egui::Button::new(t.send))
+                .add_enabled(
+                    !self.pub_sending,
+                    egui::Button::new(format!("{} {}", icon::PAPER_PLANE_RIGHT, t.send)),
+                )
                 .clicked();
         });
         ui.add_space(theme::GAP / 2.0);
@@ -981,6 +987,13 @@ fn time_edit(ui: &mut egui::Ui, minutes: &mut u16) {
             .custom_formatter(|v, _| format!("{v:02}")),
     );
     *minutes = h * 60 + m;
+}
+
+/// Icon-only button: tooltip for sighted users, the same text as accessible label.
+fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
+    let resp = ui.button(glyph).on_hover_text(label);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    resp
 }
 
 /// Single-line text field at the shared control height.
@@ -1099,13 +1112,19 @@ fn message_card(
             }
         });
         if let Some(url) = msg.click.as_deref().filter(|u| is_safe_link(u)) {
-            ui.hyperlink_to(format!("↗ {url}"), url).on_hover_text(url);
+            ui.hyperlink_to(format!("{} {url}", icon::ARROW_SQUARE_OUT), url)
+                .on_hover_text(url);
         }
         if let Some(a) = &msg.attachment {
             ui.horizontal_wrapped(|ui| {
                 let label = match a.size {
-                    Some(size) => format!("📎 {} · {} KB", a.name, size.div_ceil(1024)),
-                    None => format!("📎 {}", a.name),
+                    Some(size) => format!(
+                        "{} {} · {} KB",
+                        icon::PAPERCLIP,
+                        a.name,
+                        size.div_ceil(1024)
+                    ),
+                    None => format!("{} {}", icon::PAPERCLIP, a.name),
                 };
                 if is_safe_link(&a.url) {
                     ui.hyperlink_to(label, &a.url).on_hover_text(&a.url);
@@ -1162,7 +1181,7 @@ fn message_card(
         }
     });
     response.context_menu(|ui| {
-        if ui.button(t.delete).clicked() {
+        if ui.button(format!("{} {}", icon::TRASH, t.delete)).clicked() {
             *delete = true;
             ui.close();
         }

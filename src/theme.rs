@@ -118,9 +118,17 @@ pub fn priority_color(p: u8) -> Option<Color32> {
     }
 }
 
-/// Color emoji from the system font, so nothing needs to be bundled. Without one, egui's
-/// bundled monochrome emoji font is used.
-pub fn load_emoji_font(ctx: &egui::Context) {
+/// Phosphor icon font (bundled, regular weight) plus color emoji from the system font, so no
+/// emoji font needs to be bundled. Without a system one, egui's monochrome emoji font is used.
+pub fn load_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    // Icons live in the private use area, so they never clash with text or emoji.
+    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
+    add_emoji_font(&mut fonts);
+    ctx.set_fonts(fonts);
+}
+
+fn add_emoji_font(fonts: &mut egui::FontDefinitions) {
     let windir = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     let candidates = [
         format!(r"{windir}\Fonts\seguiemj.ttf"),
@@ -140,7 +148,6 @@ pub fn load_emoji_font(ctx: &egui::Context) {
     };
     // Leaked on purpose: the font lives as long as the app.
     let bytes: &'static [u8] = Box::leak(Box::new(map));
-    let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert(
         "color-emoji".into(),
         std::sync::Arc::new(egui::FontData::from_static(bytes)),
@@ -151,5 +158,4 @@ pub fn load_emoji_font(ctx: &egui::Context) {
         // still come from the text font.
         list.insert(1.min(list.len()), "color-emoji".into());
     }
-    ctx.set_fonts(fonts);
 }

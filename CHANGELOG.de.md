@@ -19,7 +19,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Glocken-Logo für Tray (grau offline, roter Punkt bei Ungelesenem), Fenster, Toasts und die Windows-Exe.
 - Einstellbarer App-Name (Fenstertitel, Tray-Tooltip, Toasts), wirksam nach einem Neustart.
 - Einstellungen sind in die Reiter Server, Benachrichtigungen und Allgemein aufgeteilt; Speichern bleibt sichtbar und es muss nicht gescrollt werden.
-- Benachrichtigungen pro Topic stummschalten: Rechtsklick auf ein Topic in der Nachrichtenliste (stumme Topics zeigen 🔕).
+- Benachrichtigungen pro Topic stummschalten: Rechtsklick auf ein Topic in der Nachrichtenliste (stumme Topics zeigen ein durchgestrichenes Glocken-Symbol).
 - Nachrichten aus der App senden: Topic-Auswahl, Nachrichtenfeld und Senden-Knopf unter der Nachrichtenliste; Fehler wie 401/403 erscheinen direkt dort.
 - Eigene, aus der App gesendete Nachrichten erzeugen keinen Toast mehr.
 - Suchfeld über der Nachrichtenliste (Titel, Text und Topic).
@@ -34,5 +34,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Toasts zeigen Markdown-Nachrichten als reinen Text statt mit Markup.
 - Einfache Web-Adressen in Nachrichten sind anklickbar.
 - Topics anheften: angeheftete Topics erscheinen als Filter-Chips (Rechtsklick: anheften, lösen, verschieben, oder per Drag & Drop sortieren), die übrigen liegen im Menü "Mehr". Der Button "Leeren" sitzt jetzt neben dem Suchfeld.
+- Bedienelemente nutzen die Phosphor-Icon-Schrift (mitgeliefert, MIT) statt Emoji und Textsymbolen; reine Icon-Buttons haben Tooltip und Barrierefreiheits-Label.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

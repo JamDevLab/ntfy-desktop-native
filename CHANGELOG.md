@@ -20,7 +20,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Bell logo for the tray (grey when offline, red dot for unread), window, toasts and the Windows exe.
 - Configurable app name (window title, tray tooltip, toasts), applied after a restart.
 - Settings are split into Server, Notifications and General tabs; the Save button stays visible and nothing needs scrolling.
-- Mute notifications per topic: right-click a topic in the message list (muted topics show 🔕).
+- Mute notifications per topic: right-click a topic in the message list (muted topics show a bell-slash icon).
 - Send messages from the app: topic dropdown, message field and Send button below the message list; errors such as 401/403 show inline.
 - Own messages sent from the app no longer pop up as a toast.
 - Search field above the message list (title, text and topic).
@@ -35,5 +35,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Toasts show Markdown messages as plain text instead of raw markup.
 - Bare web addresses in messages are clickable.
 - Pin topics: pinned topics show as filter chips (right-click: pin, unpin, move, or drag to reorder), the rest sit in a "More" menu. The Clear button moved next to the search box.
+- UI controls use the Phosphor icon font (bundled, MIT) instead of emoji and text symbols; icon-only buttons have a tooltip and an accessible label.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
