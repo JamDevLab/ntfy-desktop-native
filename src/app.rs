@@ -9,7 +9,7 @@ use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
 use egui_phosphor::regular as icon;
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
-use ntfy_desktop_native::config::{Config, PinOp, Server, apply_pin_op, split_pinned};
+use ntfy_desktop_native::config::{Config, PinOp, Server, WindowGeom, apply_pin_op, split_pinned};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::markdown::{self, Block, Span};
 use ntfy_desktop_native::ntfy::{is_http_url, is_safe_link};
@@ -122,6 +122,8 @@ pub struct App {
     hidden_at: Option<Instant>,
     /// Popup started visible: move it to the tray corner on the first frame.
     place_on_start: bool,
+    /// Last size and position seen while visible, saved when the window hides or quits.
+    geom: Option<WindowGeom>,
 }
 
 pub struct Parts {
@@ -198,6 +200,7 @@ impl App {
             was_focused: false,
             hidden_at: None,
             place_on_start: p.popup && !p.minimized,
+            geom: None,
         }
     }
 
@@ -225,8 +228,126 @@ impl App {
 
     /// Hides to the tray and frees the image textures.
     fn hide_window(&mut self, ctx: &egui::Context) {
+        self.save_geometry();
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         self.previews.clear();
+    }
+
+    /// Remembers the window geometry as seen this frame (only called while visible).
+    fn track_geometry(&mut self, ctx: &egui::Context) {
+        let Some(g) = ctx.input(|i| {
+            let v = i.viewport();
+            if v.minimized == Some(true) {
+                return None; // Windows reports a far off-screen position for minimized windows
+            }
+            let size = v.inner_rect?.size();
+            let pos = v.outer_rect.map(|r| r.min);
+            Some(WindowGeom {
+                width: size.x.round(),
+                height: size.y.round(),
+                x: pos.map(|p| p.x.round()),
+                y: pos.map(|p| p.y.round()),
+            })
+        }) else {
+            return;
+        };
+        self.geom = Some(g);
+    }
+
+    /// Saves the remembered geometry if it changed; like pins, a view-only setting.
+    fn save_geometry(&mut self) {
+        let Some(mut g) = self.geom else { return };
+        if self.popup {
+            (g.x, g.y) = (None, None); // the popup is placed at the tray icon
+        }
+        let g = Some(g.clamped());
+        let slot = |c: &mut Config| {
+            if self.popup {
+                &mut c.popup_window
+            } else {
+                &mut c.window
+            }
+            .clone_from(&g)
+        };
+        if (if self.popup {
+            self.cfg.popup_window
+        } else {
+            self.cfg.window
+        }) == g
+        {
+            return;
+        }
+        slot(&mut self.cfg);
+        slot(&mut self.draft.cfg);
+        if let Err(e) = self.cfg.save(&self.cfg_path) {
+            eprintln!("window geometry: {e}");
+        }
+    }
+
+    /// Corner grip of the borderless popup, in the corner away from the tray icon.
+    fn resize_grip(&self, ctx: &egui::Context) {
+        let ppp = ctx.pixels_per_point();
+        let screen = ctx
+            .input(|i| i.viewport().monitor_size)
+            .unwrap_or(egui::vec2(1920.0, 1080.0));
+        let icon = self.tray_rect.map(|r| popup::Rect {
+            x: r.x / ppp,
+            y: r.y / ppp,
+            w: r.w / ppp,
+            h: r.h / ppp,
+        });
+        let (top, left) = popup::grip_corner(icon, (screen.x, screen.y));
+        let rect = ctx.content_rect();
+        let size = egui::Vec2::splat(theme::GRIP_SIZE);
+        let pos = egui::pos2(
+            if left {
+                rect.left()
+            } else {
+                rect.right() - size.x
+            },
+            if top {
+                rect.top()
+            } else {
+                rect.bottom() - size.y
+            },
+        );
+        use egui::viewport::ResizeDirection::{NorthEast, NorthWest, SouthEast, SouthWest};
+        let (dir, cursor) = match (top, left) {
+            (true, true) => (NorthWest, egui::CursorIcon::ResizeNwSe),
+            (true, false) => (NorthEast, egui::CursorIcon::ResizeNeSw),
+            (false, true) => (SouthWest, egui::CursorIcon::ResizeNeSw),
+            (false, false) => (SouthEast, egui::CursorIcon::ResizeNwSe),
+        };
+        egui::Area::new(egui::Id::unique("resize_grip"))
+            .fixed_pos(pos)
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::drag());
+                let color = theme::muted(ui.visuals().dark_mode);
+                // Three diagonal strokes pointing into the corner.
+                let (cx, cy) = (
+                    if left { rect.left() } else { rect.right() },
+                    if top { rect.top() } else { rect.bottom() },
+                );
+                let (sx, sy) = (if left { 1.0 } else { -1.0 }, if top { 1.0 } else { -1.0 });
+                for i in 1..=3 {
+                    let d = i as f32 * 4.0;
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(cx + sx * d, cy + sy * 1.5),
+                            egui::pos2(cx + sx * 1.5, cy + sy * d),
+                        ],
+                        egui::Stroke::new(1.0, color),
+                    );
+                }
+                let resp = resp.on_hover_cursor(cursor).on_hover_text(self.t.resize);
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, self.t.resize)
+                });
+                if resp.drag_started() {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(dir));
+                }
+            });
     }
 
     fn show_window(&mut self, ctx: &egui::Context, icon: Option<popup::Rect>) {
@@ -373,6 +494,7 @@ impl eframe::App for App {
                     self.notice = None;
                 }
                 TrayCmd::Quit => {
+                    self.save_geometry();
                     self.quitting = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -463,6 +585,10 @@ impl eframe::App for App {
         #[cfg(debug_assertions)]
         debug_screenshot(ui.ctx());
         let t = self.t;
+        self.track_geometry(ui.ctx());
+        if self.popup {
+            self.resize_grip(ui.ctx());
+        }
         egui::Panel::top("top").show(ui, |ui| {
             ui.add_space(theme::GAP);
             ui.horizontal(|ui| {

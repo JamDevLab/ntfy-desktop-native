@@ -30,6 +30,18 @@ pub fn position(icon: Option<Rect>, win: (f32, f32), screen: (f32, f32)) -> (f32
     (x, y.clamp(MARGIN.min(max_y), max_y))
 }
 
+/// Corner of the popup farthest from the tray icon, as (top, left): where a resize grip fits.
+/// Mirrors `position`: the popup opens above a bottom icon and centered on it horizontally.
+pub fn grip_corner(icon: Option<Rect>, screen: (f32, f32)) -> (bool, bool) {
+    let Some(icon) = icon else {
+        return (true, true); // no icon: the popup sits at the bottom right
+    };
+    (
+        icon.y + icon.h / 2.0 > screen.1 / 2.0,
+        icon.x + icon.w / 2.0 > screen.0 / 2.0,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +98,18 @@ mod tests {
         };
         let (x, y) = position(Some(icon), (900.0, 700.0), (800.0, 600.0));
         assert_eq!((x, y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn grip_is_away_from_the_icon() {
+        let at = |x, y| Rect {
+            x,
+            y,
+            w: 24.0,
+            h: 24.0,
+        };
+        assert_eq!(grip_corner(Some(at(1800.0, 1050.0)), SCREEN), (true, true));
+        assert_eq!(grip_corner(Some(at(20.0, 10.0)), SCREEN), (false, false));
+        assert_eq!(grip_corner(None, SCREEN), (true, true));
     }
 }

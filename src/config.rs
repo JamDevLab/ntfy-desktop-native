@@ -20,6 +20,46 @@ pub struct Config {
     /// Topics shown as chips, in order. None: all topics (until the first pin change).
     /// Topics are identified by name only, like the message filter does.
     pub pinned: Option<Vec<String>>,
+    /// Last size and position of the normal window.
+    pub window: Option<WindowGeom>,
+    /// Last size of the popup (its position follows the tray icon, so x and y stay empty).
+    pub popup_window: Option<WindowGeom>,
+}
+
+/// Smallest window the UI is laid out for (points).
+pub const MIN_WINDOW: (f32, f32) = (340.0, 400.0);
+
+/// Window size and position in egui points.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WindowGeom {
+    pub width: f32,
+    pub height: f32,
+    #[serde(default)]
+    pub x: Option<f32>,
+    #[serde(default)]
+    pub y: Option<f32>,
+}
+
+impl WindowGeom {
+    /// Sane values from a possibly stale or hand-edited file: not below the minimum size, and
+    /// no negative position (monitors can't be queried here, so this is the best guard
+    /// against a window left on a monitor that is gone).
+    pub fn clamped(self) -> Self {
+        let size = |v: f32, min: f32| {
+            if v.is_finite() {
+                v.clamp(min, 10_000.0)
+            } else {
+                min
+            }
+        };
+        let pos = |v: Option<f32>| v.filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 20_000.0));
+        Self {
+            width: size(self.width, MIN_WINDOW.0),
+            height: size(self.height, MIN_WINDOW.1),
+            x: pos(self.x),
+            y: pos(self.y),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,6 +86,8 @@ impl Default for Config {
             autostart: false,
             app_name: "ntfy Desktop Native".into(),
             pinned: None,
+            window: None,
+            popup_window: None,
         }
     }
 }
@@ -194,6 +236,43 @@ mod tests {
     fn old_config_without_server_name_loads() {
         let cfg: Config = toml::from_str("[[servers]]\nurl = \"https://a.b\"\n").unwrap();
         assert_eq!(cfg.servers[0].name, "");
+    }
+
+    #[test]
+    fn window_geometry_roundtrips_and_old_config_loads() {
+        let old: Config = toml::from_str("popup = true\n").unwrap();
+        assert_eq!(old.window, None);
+        let cfg = Config {
+            window: Some(WindowGeom {
+                width: 500.0,
+                height: 700.0,
+                x: Some(40.0),
+                y: Some(30.0),
+            }),
+            popup_window: Some(WindowGeom {
+                width: 420.0,
+                height: 600.0,
+                x: None,
+                y: None,
+            }),
+            ..Config::default()
+        };
+        let path = test_dir("geom").join("config.toml");
+        cfg.save(&path).unwrap();
+        assert_eq!(Config::load(&path).unwrap(), cfg);
+    }
+
+    #[test]
+    fn geometry_is_clamped() {
+        let g = WindowGeom {
+            width: 10.0,
+            height: f32::NAN,
+            x: Some(-1200.0),
+            y: Some(5.0),
+        }
+        .clamped();
+        assert_eq!((g.width, g.height), MIN_WINDOW);
+        assert_eq!((g.x, g.y), (Some(0.0), Some(5.0)));
     }
 
     #[test]

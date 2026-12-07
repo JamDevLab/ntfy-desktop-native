@@ -40,5 +40,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Header status is a colored dot (green connected, amber connecting or no topics, red offline; pulses while connecting); hover text names the state and per-server errors, a click reconnects.
 - Copyright line in the About section of the General tab.
 - Optional server name (alias) shown in the publish dropdown, the status tooltip and the settings cards instead of the address.
+- The window remembers its size and position (and the popup its size), saved when it hides or quits; the borderless popup can be resized with a corner grip.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
