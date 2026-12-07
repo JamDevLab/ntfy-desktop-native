@@ -8,6 +8,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Neu
 
+- Die Einstellungen haben vier Reiter (Server, Benachrichtigungen, Darstellung, Allgemein) mit gruppierten Karten; die Reiterleiste bleibt einzeilig, der Weg zurück ist ein Icon-Button.
 - Einstellung "Bilder automatisch laden" (Einstellungen → Allgemein): Bild-Anhänge im sichtbaren Bereich laden ohne Klick auf "Bild anzeigen". Standardmäßig aus.
 - Benachrichtigungston pro Priorität (Einstellungen → Benachrichtigungen): pro Priorität einen Systemton oder Stumm wählen und eine Testbenachrichtigung abspielen. Die Voreinstellungen bleiben gleich. Pro Priorität ist auch eine eigene WAV-Datei möglich ("Eigene Datei…", Pfadfeld; Windows spielt sie selbst ab und zeigt den Toast stumm, Linux reicht sie an den Desktop weiter). Fehlt die Datei oder ist sie keine WAV-Datei, wird der Standardton gespielt.
 - Beim Leeren (Besen) gleiten die Karten nach rechts und blenden aus, dann klappen sie zusammen und die übrigen rücken sanft nach.

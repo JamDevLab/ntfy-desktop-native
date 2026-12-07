@@ -40,6 +40,7 @@ enum Preview {
 enum SettingsTab {
     Server,
     Notifications,
+    Appearance,
     General,
 }
 
@@ -162,11 +163,12 @@ pub struct Parts {
 
 impl App {
     pub fn new(p: Parts) -> Self {
-        // Dev only: NTFY_DEBUG_TAB=server|notifications|general opens that settings sub-tab.
+        // Dev only: NTFY_DEBUG_TAB=server|notifications|appearance|general opens that settings sub-tab.
         #[cfg(debug_assertions)]
         let debug_tab = match std::env::var("NTFY_DEBUG_TAB").as_deref() {
             Ok("server") => Some(SettingsTab::Server),
             Ok("notifications") => Some(SettingsTab::Notifications),
+            Ok("appearance") => Some(SettingsTab::Appearance),
             Ok("general") => Some(SettingsTab::General),
             _ => None,
         };
@@ -1117,18 +1119,19 @@ impl App {
     fn settings_ui(&mut self, ui: &mut egui::Ui) {
         let t = self.t;
         let dark = ui.visuals().dark_mode;
-        // One row with the way back and the sub-tabs; it wraps below the button where it does not fit.
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .button(format!("{} {}", icon::ARROW_LEFT, t.messages))
-                .clicked()
-            {
+        // One row with the way back and the sub-tabs; tight padding so the longest (German)
+        // labels fit at the default width.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::CHIP_GAP;
+            ui.spacing_mut().button_padding.x = theme::CHIP_PAD.x;
+            if icon_button(ui, icon::ARROW_LEFT, t.messages).clicked() {
                 self.tab = Tab::Messages;
             }
             ui.separator();
             for (tab, label) in [
                 (SettingsTab::Server, t.tab_server),
                 (SettingsTab::Notifications, t.notifications),
+                (SettingsTab::Appearance, t.tab_appearance),
                 (SettingsTab::General, t.tab_general),
             ] {
                 ui.selectable_value(
@@ -1273,11 +1276,10 @@ impl App {
                 }
                 SettingsTab::Notifications => {
                     let d = &mut self.draft;
-                    ui.heading(t.notifications);
-                    card(ui, dark, None, |ui| {
+                    section(ui, dark, t.sec_rules, |ui| {
                         let n = &mut d.cfg.notify;
                         ui.checkbox(&mut n.dnd, t.dnd);
-                        ui.horizontal(|ui| {
+                        settings_grid("rules").show(ui, |ui| {
                             ui.label(t.min_priority);
                             let name =
                                 |p: u8| format!("{p} ({})", t.priorities[usize::from(p - 1)]);
@@ -1288,36 +1290,36 @@ impl App {
                                         ui.selectable_value(&mut n.min_priority, p, name(p));
                                     }
                                 });
+                            ui.end_row();
+                            let mut on = n.quiet_hours.is_some();
+                            ui.checkbox(&mut on, t.quiet_hours);
+                            if on {
+                                let (mut a, mut b) = n.quiet_hours.unwrap_or((22 * 60, 7 * 60));
+                                ui.horizontal(|ui| {
+                                    ui.label(t.from);
+                                    time_edit(ui, &mut a);
+                                    ui.label(t.to);
+                                    time_edit(ui, &mut b);
+                                });
+                                n.quiet_hours = Some((a, b));
+                            } else {
+                                n.quiet_hours = None;
+                                ui.label("");
+                            }
+                            ui.end_row();
                         });
-                        let mut on = n.quiet_hours.is_some();
-                        ui.checkbox(&mut on, t.quiet_hours);
-                        if on {
-                            let (mut a, mut b) = n.quiet_hours.unwrap_or((22 * 60, 7 * 60));
-                            ui.horizontal(|ui| {
-                                ui.label(t.from);
-                                time_edit(ui, &mut a);
-                                ui.label(t.to);
-                                time_edit(ui, &mut b);
-                            });
-                            n.quiet_hours = Some((a, b));
-                        } else {
-                            n.quiet_hours = None;
-                        }
                     });
-                    ui.add_space(theme::GAP);
-                    ui.label(RichText::new(t.sounds).strong());
-                    let windows = cfg!(windows);
-                    let label = |s: &str| {
-                        match s {
-                            sound::DEFAULT => t.sound_default,
-                            sound::SILENT => t.sound_silent,
-                            other => other,
-                        }
-                        .to_string()
-                    };
-                    egui::Grid::new("sounds")
-                        .spacing(egui::vec2(theme::GAP * 2.0, theme::ROW_GAP))
-                        .show(ui, |ui| {
+                    section(ui, dark, t.sounds, |ui| {
+                        let windows = cfg!(windows);
+                        let label = |s: &str| {
+                            match s {
+                                sound::DEFAULT => t.sound_default,
+                                sound::SILENT => t.sound_silent,
+                                other => other,
+                            }
+                            .to_string()
+                        };
+                        settings_grid("sounds").show(ui, |ui| {
                             for p in (1u8..=5).rev() {
                                 let i = usize::from(p - 1);
                                 let n = &mut d.cfg.notify;
@@ -1328,57 +1330,34 @@ impl App {
                                     chosen = raw.trim().to_string(); // keep it even if unusable
                                 }
                                 ui.label(t.priorities[i]);
-                                ui.vertical(|ui| {
-                                    let mut pick = None;
-                                    egui::ComboBox::from_id_salt(("sound", p))
-                                        .selected_text(if custom.is_some() {
-                                            t.sound_custom.to_string()
-                                        } else {
-                                            label(&chosen)
-                                        })
-                                        .show_ui(ui, |ui| {
-                                            for &o in sound::options(windows) {
-                                                if ui
-                                                    .selectable_label(
-                                                        custom.is_none() && chosen == o,
-                                                        label(o),
-                                                    )
-                                                    .clicked()
-                                                {
-                                                    pick = Some(o.to_string());
-                                                }
-                                            }
+                                let mut pick = None;
+                                egui::ComboBox::from_id_salt(("sound", p))
+                                    .width(theme::SOUND_COMBO_WIDTH)
+                                    .selected_text(if custom.is_some() {
+                                        t.sound_custom.to_string()
+                                    } else {
+                                        label(&chosen)
+                                    })
+                                    .show_ui(ui, |ui| {
+                                        for &o in sound::options(windows) {
                                             if ui
-                                                .selectable_label(custom.is_some(), t.sound_custom)
+                                                .selectable_label(
+                                                    custom.is_none() && chosen == o,
+                                                    label(o),
+                                                )
                                                 .clicked()
-                                                && custom.is_none()
                                             {
-                                                pick = Some(sound::FILE_PREFIX.to_string());
+                                                pick = Some(o.to_string());
                                             }
-                                        });
-                                    if let Some(path) = &custom {
-                                        let mut text = path.clone();
-                                        let bad = !sound::file_usable(path);
-                                        let mut edit = input(&mut text)
-                                            .hint_text(t.sound_file_hint)
-                                            .desired_width(theme::SOUND_PATH_WIDTH);
-                                        if bad && !path.is_empty() {
-                                            edit = edit.text_color(theme::BAD);
                                         }
-                                        let resp = ui.add(edit);
-                                        if bad && !path.is_empty() {
-                                            resp.on_hover_text(t.sound_file_bad);
+                                        if ui
+                                            .selectable_label(custom.is_some(), t.sound_custom)
+                                            .clicked()
+                                            && custom.is_none()
+                                        {
+                                            pick = Some(sound::FILE_PREFIX.to_string());
                                         }
-                                        if text != *path {
-                                            pick = Some(format!("{}{text}", sound::FILE_PREFIX));
-                                        }
-                                    }
-                                    if let Some(v) = pick {
-                                        n.sounds.resize(5, String::new());
-                                        n.sounds[i] = v.clone();
-                                        chosen = v;
-                                    }
-                                });
+                                    });
                                 if icon_button(ui, icon::PLAY, t.sound_test).clicked() {
                                     let _ = self.worker.send(UiCommand::TestSound {
                                         priority: p,
@@ -1386,71 +1365,82 @@ impl App {
                                     });
                                 }
                                 ui.end_row();
+                                if let Some(path) = &custom {
+                                    ui.label("");
+                                    let mut text = path.clone();
+                                    let bad = !sound::file_usable(path);
+                                    let mut edit = input(&mut text).hint_text(t.sound_file_hint);
+                                    if bad && !path.is_empty() {
+                                        edit = edit.text_color(theme::BAD);
+                                    }
+                                    let resp = ui.add_sized(
+                                        [theme::SOUND_PATH_WIDTH, theme::CONTROL_HEIGHT],
+                                        edit,
+                                    );
+                                    if bad && !path.is_empty() {
+                                        resp.on_hover_text(t.sound_file_bad);
+                                    }
+                                    if text != *path {
+                                        pick = Some(format!("{}{text}", sound::FILE_PREFIX));
+                                    }
+                                    ui.end_row();
+                                }
+                                if let Some(v) = pick {
+                                    n.sounds.resize(5, String::new());
+                                    n.sounds[i] = v.clone();
+                                    chosen = v;
+                                }
                             }
                         });
-                    ui.label(
-                        RichText::new(t.sound_file_note)
-                            .size(theme::META_SIZE)
-                            .color(theme::muted(dark)),
-                    );
+                        ui.label(
+                            RichText::new(t.sound_file_note)
+                                .size(theme::META_SIZE)
+                                .color(theme::muted(dark)),
+                        );
+                    });
                 }
-                SettingsTab::General => {
+                SettingsTab::Appearance => {
                     let d = &mut self.draft;
                     let mut reset_size = false;
                     let mut restart = false;
-                    ui.horizontal(|ui| {
-                        ui.label(t.language);
-                        egui::ComboBox::from_id_salt("language")
-                            .selected_text(match d.cfg.language.as_str() {
-                                "en" => "English",
-                                "de" => "Deutsch",
-                                _ => "Auto",
-                            })
-                            .show_ui(ui, |ui| {
-                                for (v, label) in
-                                    [("auto", "Auto"), ("en", "English"), ("de", "Deutsch")]
-                                {
-                                    ui.selectable_value(&mut d.cfg.language, v.to_string(), label);
-                                }
-                            });
+                    section(ui, dark, t.sec_window, |ui| {
+                        settings_grid("window").show(ui, |ui| {
+                            ui.label(t.window_style).on_hover_text(t.window_style_hint);
+                            let mut mode = d.cfg.mode();
+                            let name = |m| match m {
+                                WindowMode::Normal => t.style_normal,
+                                WindowMode::Popup => t.style_popup,
+                                WindowMode::Docked => t.style_docked,
+                            };
+                            egui::ComboBox::from_id_salt("window_style")
+                                .selected_text(name(mode))
+                                .show_ui(ui, |ui| {
+                                    for m in
+                                        [WindowMode::Normal, WindowMode::Popup, WindowMode::Docked]
+                                    {
+                                        ui.selectable_value(&mut mode, m, name(m));
+                                    }
+                                });
+                            if mode != d.cfg.mode() {
+                                d.cfg.set_mode(mode);
+                            }
+                            ui.end_row();
+                            if d.cfg.mode() != self.mode {
+                                ui.label("");
+                                restart |= restart_hint(ui, t, dark);
+                                ui.end_row();
+                            }
+                            ui.label("");
+                            ui.checkbox(&mut d.cfg.resize_handle, t.resize_handle)
+                                .on_hover_text(t.resize_handle_hint);
+                            ui.end_row();
+                            ui.label("");
+                            if ui.button(t.reset_size).clicked() {
+                                reset_size = true;
+                            }
+                            ui.end_row();
+                        });
                     });
-
-                    ui.horizontal(|ui| {
-                        ui.label(t.app_name);
-                        ui.add(input(&mut d.cfg.app_name));
-                    });
-                    if d.cfg.app_name != self.app_name {
-                        restart |= restart_hint(ui, t, dark);
-                    }
-                    ui.horizontal(|ui| {
-                        ui.label(t.window_style).on_hover_text(t.window_style_hint);
-                        let mut mode = d.cfg.mode();
-                        let name = |m| match m {
-                            WindowMode::Normal => t.style_normal,
-                            WindowMode::Popup => t.style_popup,
-                            WindowMode::Docked => t.style_docked,
-                        };
-                        egui::ComboBox::from_id_salt("window_style")
-                            .selected_text(name(mode))
-                            .show_ui(ui, |ui| {
-                                for m in [WindowMode::Normal, WindowMode::Popup, WindowMode::Docked]
-                                {
-                                    ui.selectable_value(&mut mode, m, name(m));
-                                }
-                            });
-                        if mode != d.cfg.mode() {
-                            d.cfg.set_mode(mode);
-                        }
-                    });
-                    if d.cfg.mode() != self.mode {
-                        restart |= restart_hint(ui, t, dark);
-                    }
-                    ui.checkbox(&mut d.cfg.resize_handle, t.resize_handle)
-                        .on_hover_text(t.resize_handle_hint);
-                    ui.checkbox(&mut d.cfg.autostart, t.autostart);
-                    ui.checkbox(&mut d.cfg.auto_images, t.auto_images)
-                        .on_hover_text(t.auto_images_hint);
-                    ui.add_space(theme::GAP);
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(t.priority_colors).strong());
                         if !d.cfg.priority_colors.is_empty()
@@ -1459,11 +1449,9 @@ impl App {
                             d.cfg.priority_colors.clear();
                         }
                     });
-                    // One row per priority: on/off, then a swatch that opens presets and a picker.
-                    egui::Grid::new("priority_colors")
-                        .num_columns(2)
-                        .spacing(egui::vec2(theme::GAP * 2.0, theme::ROW_GAP))
-                        .show(ui, |ui| {
+                    card(ui, dark, None, |ui| {
+                        // One row per priority: on/off, then a swatch with presets and a picker.
+                        settings_grid("priority_colors").show(ui, |ui| {
                             for p in (1u8..=5).rev() {
                                 let i = usize::from(p - 1);
                                 let current = theme::priority_color(p, &d.cfg.priority_colors);
@@ -1484,12 +1472,58 @@ impl App {
                                 }
                             }
                         });
+                    });
                     ui.add_space(theme::GAP);
-                    if ui.button(t.reset_size).clicked() {
-                        reset_size = true;
+                    section(ui, dark, t.sec_images, |ui| {
+                        ui.checkbox(&mut d.cfg.auto_images, t.auto_images)
+                            .on_hover_text(t.auto_images_hint);
+                    });
+                    if reset_size {
+                        self.reset_size(ui.ctx());
                     }
-
-                    ui.add_space(theme::GAP);
+                    if restart {
+                        self.restart(ui.ctx());
+                    }
+                }
+                SettingsTab::General => {
+                    let d = &mut self.draft;
+                    let mut restart = false;
+                    section(ui, dark, t.sec_language, |ui| {
+                        settings_grid("language").show(ui, |ui| {
+                            ui.label(t.language);
+                            egui::ComboBox::from_id_salt("language")
+                                .selected_text(match d.cfg.language.as_str() {
+                                    "en" => "English",
+                                    "de" => "Deutsch",
+                                    _ => "Auto",
+                                })
+                                .show_ui(ui, |ui| {
+                                    for (v, label) in
+                                        [("auto", "Auto"), ("en", "English"), ("de", "Deutsch")]
+                                    {
+                                        ui.selectable_value(
+                                            &mut d.cfg.language,
+                                            v.to_string(),
+                                            label,
+                                        );
+                                    }
+                                });
+                            ui.end_row();
+                            ui.label(t.app_name);
+                            ui.add(
+                                input(&mut d.cfg.app_name).desired_width(theme::SOUND_PATH_WIDTH),
+                            );
+                            ui.end_row();
+                            if d.cfg.app_name != self.app_name {
+                                ui.label("");
+                                restart |= restart_hint(ui, t, dark);
+                                ui.end_row();
+                            }
+                        });
+                    });
+                    section(ui, dark, t.sec_startup, |ui| {
+                        ui.checkbox(&mut d.cfg.autostart, t.autostart);
+                    });
                     // One line, never wrapped: the link is the app name (not the configurable one).
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
@@ -1505,9 +1539,6 @@ impl App {
                             .color(theme::muted(dark)),
                         );
                     });
-                    if reset_size {
-                        self.reset_size(ui.ctx());
-                    }
                     if restart {
                         self.restart(ui.ctx());
                     }
@@ -2020,6 +2051,18 @@ fn input(text: &mut String) -> egui::TextEdit<'_> {
         .margin(theme::INPUT_MARGIN)
         .min_size(egui::vec2(0.0, theme::CONTROL_HEIGHT))
         .align(egui::Align2::LEFT_CENTER)
+}
+
+/// A small heading and a card below it: one group of settings.
+fn section(ui: &mut egui::Ui, dark: bool, title: &str, add: impl FnOnce(&mut egui::Ui)) {
+    ui.label(RichText::new(title).strong());
+    card(ui, dark, None, add);
+    ui.add_space(theme::GAP);
+}
+
+/// Two-column grid for label and control, so the controls of a card line up.
+fn settings_grid(id: &'static str) -> egui::Grid {
+    egui::Grid::new(id).spacing(egui::vec2(theme::GAP * 2.0, theme::ROW_GAP))
 }
 
 /// A framed card; `stripe` paints a thin accent bar on its left edge and tints the background

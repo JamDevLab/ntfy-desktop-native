@@ -83,6 +83,8 @@ pub const DROP_STROKE: f32 = 1.5;
 pub const STRIPE_WIDTH: f32 = 4.0;
 /// Tallest the multiline message field grows (then it scrolls).
 pub const PUBLISH_TEXT_MAX_HEIGHT: f32 = 96.0;
+/// Sound choice, wide enough for "Custom file…" in German.
+pub const SOUND_COMBO_WIDTH: f32 = 128.0;
 /// Path field of a custom notification sound.
 pub const SOUND_PATH_WIDTH: f32 = 220.0;
 pub const PUBLISH_TOPIC_WIDTH: f32 = 112.0;
