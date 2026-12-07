@@ -1074,46 +1074,45 @@ impl App {
                             if head.clicked() {
                                 *open = !*open;
                             }
-                            if !*open {
-                                return;
-                            }
-                            ui.label(t.server_name);
-                            ui.add(
-                                input(&mut server.name)
-                                    .hint_text(t.server_name_hint)
-                                    .desired_width(f32::INFINITY),
-                            );
-                            ui.label(t.server_url);
-                            ui.add(input(&mut server.url).desired_width(f32::INFINITY));
-                            ui.label(t.topics_hint);
-                            ui.add(
-                                input(topics)
-                                    .hint_text("alerts, backups")
-                                    .desired_width(f32::INFINITY),
-                            );
-                            ui.label(t.username);
-                            ui.add(
-                                input(&mut server.username)
-                                    .hint_text(t.username_hint)
-                                    .desired_width(f32::INFINITY),
-                            );
-                            ui.label(t.secret);
-                            ui.add(
-                                input(secret)
-                                    .password(true)
-                                    .hint_text(if has_secret { t.secret_saved } else { "" })
-                                    .desired_width(f32::INFINITY),
-                            );
-                            if let Some((false, Some(err))) = self.status.get(i) {
-                                ui.label(RichText::new(err).color(theme::BAD).small());
-                            }
-                            ui.horizontal(|ui| {
-                                if ui.button(t.remove).clicked() {
-                                    remove = Some(i);
+                            reveal(ui, ("server_card", i), *open, |ui| {
+                                ui.label(t.server_name);
+                                ui.add(
+                                    input(&mut server.name)
+                                        .hint_text(t.server_name_hint)
+                                        .desired_width(f32::INFINITY),
+                                );
+                                ui.label(t.server_url);
+                                ui.add(input(&mut server.url).desired_width(f32::INFINITY));
+                                ui.label(t.topics_hint);
+                                ui.add(
+                                    input(topics)
+                                        .hint_text("alerts, backups")
+                                        .desired_width(f32::INFINITY),
+                                );
+                                ui.label(t.username);
+                                ui.add(
+                                    input(&mut server.username)
+                                        .hint_text(t.username_hint)
+                                        .desired_width(f32::INFINITY),
+                                );
+                                ui.label(t.secret);
+                                ui.add(
+                                    input(secret)
+                                        .password(true)
+                                        .hint_text(if has_secret { t.secret_saved } else { "" })
+                                        .desired_width(f32::INFINITY),
+                                );
+                                if let Some((false, Some(err))) = self.status.get(i) {
+                                    ui.label(RichText::new(err).color(theme::BAD).small());
                                 }
-                                if has_secret && ui.button(t.forget_secret).clicked() {
-                                    forget = Some(i);
-                                }
+                                ui.horizontal(|ui| {
+                                    if ui.button(t.remove).clicked() {
+                                        remove = Some(i);
+                                    }
+                                    if has_secret && ui.button(t.forget_secret).clicked() {
+                                        forget = Some(i);
+                                    }
+                                });
                             });
                         });
                     }
@@ -1590,7 +1589,12 @@ fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> b
 /// Shows `add` while `open`, growing and shrinking its height over `ANIM_PANEL` with the content
 /// clipped (not squeezed), so the rows below slide instead of jumping. Closed costs nothing and
 /// repaints stop with the animation. The full height is measured while open and kept in memory.
-fn reveal(ui: &mut egui::Ui, salt: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
+fn reveal(
+    ui: &mut egui::Ui,
+    salt: impl std::hash::Hash + std::fmt::Debug,
+    open: bool,
+    add: impl FnOnce(&mut egui::Ui),
+) {
     let id = ui.make_persistent_id(salt);
     let t = ui.ctx().animate_bool_with_time(id, open, theme::ANIM_PANEL);
     if t <= 0.0 {
