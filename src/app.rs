@@ -558,9 +558,12 @@ impl App {
             });
         });
         if let Some(list) = pin_change {
-            let mut cfg = self.cfg.clone();
-            cfg.pinned = Some(list);
-            self.apply_config(cfg);
+            // View-only setting: save without restarting the subscriptions or resetting the draft.
+            self.draft.cfg.pinned = Some(list.clone());
+            self.cfg.pinned = Some(list);
+            if let Err(e) = self.cfg.save(&self.cfg_path) {
+                self.notice = Some(format!("{}: {e}", self.t.save_failed));
+            }
         }
         if let Some(topic) = toggle_mute {
             let mut cfg = self.cfg.clone();
