@@ -6,7 +6,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ## [Unreleased]
 
-Erstes Release, noch nicht veröffentlicht.
+## [1.0.0] - 2026-12-07
 
 ### Neu
 
@@ -47,4 +47,5 @@ Erstes Release, noch nicht veröffentlicht.
 - Toast-Text wird unter Linux maskiert, damit eine Nachricht kein Benachrichtigungs-Markup einschleusen kann.
 - Release-Builds nutzen `--locked`; `cargo-deb` ist auf eine genaue Version festgelegt.
 
-[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
+[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.0
