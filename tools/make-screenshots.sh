@@ -8,7 +8,7 @@ ROOT=$(pwd)
 T="$ROOT/.tools/shots"
 rm -rf "$T"
 mkdir -p "$T"
-python3 tools/fake_ntfy.py 18080 --last="Server down" 2>"$T/fake.log" &
+python3 tools/fake_ntfy.py 18080 --demo 2>"$T/fake.log" &
 FAKE=$!
 trap 'kill $FAKE 2>/dev/null || true' EXIT
 sleep 1
@@ -23,7 +23,7 @@ popup = false
 [[servers]]
 name = "Home server"
 url = "http://127.0.0.1:18080"
-topics = ["alerts", "backups"]
+topics = ["alerts", "backups", "builds"]
 CFG
   shot() { # name theme [settings tab]
     rm -rf "$T/data"
