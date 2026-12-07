@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ntfy Desktop Native
+GenericName=ntfy client
+Comment=Native tray client for ntfy notifications
+Exec=ntfy-desktop-native
+Icon=ntfy-desktop-native
+Terminal=false
+Categories=Network;
+StartupWMClass=ntfy-desktop-native

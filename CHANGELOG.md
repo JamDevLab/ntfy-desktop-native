@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Debian/Ubuntu package (`.deb`, built with cargo-deb) with desktop entry and icons; the release workflow attaches it.
 - Settings are split into four tabs (Server, Notifications, Appearance, General) with grouped cards; the tab bar stays on one line and the way back is an icon button.
 - Setting "Load images automatically" (Settings → General): image attachments in view load without clicking "Show image". Off by default.
 - Notification sound per priority (Settings → Notifications): pick a system sound or silence for each priority and play a test notification. Defaults are unchanged. Each priority can also use a custom WAV file ("Custom file…", path field; Windows plays it itself with a silent toast, Linux passes it to the desktop). A missing or non-WAV file falls back to the default sound.

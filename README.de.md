@@ -42,6 +42,14 @@ Eine kleine Tray-App für [ntfy](https://ntfy.sh) unter Windows und Linux. Sie a
 
 Noch kein Release. Unter [Entwicklung](#entwicklung) steht, wie du selbst baust.
 
+Unter Debian und Ubuntu installierst du, sobald es Releases gibt, das `.deb` von der Release-Seite:
+
+```sh
+sudo apt install ./ntfy-desktop-native-linux-x64.deb
+```
+
+Das Paket selbst bauen: `cargo install cargo-deb && cargo deb` (die Datei landet in `target/debian/`).
+
 ## Entwicklung
 
 Voraussetzungen: Rust (stable). Unter Linux braucht das Tray-Symbol einen StatusNotifier-Host (KDE, die meisten Desktops; unter GNOME die AppIndicator-Erweiterung, die Ubuntu mitbringt).

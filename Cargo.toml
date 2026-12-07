@@ -46,3 +46,20 @@ notify-rust = "4.19.0"
 
 [build-dependencies]
 embed-resource = "3"  # exe icon via windres/rc
+
+# Linux package: `cargo install cargo-deb && cargo deb` writes target/debian/*.deb.
+[package.metadata.deb]
+maintainer = "JamDevLab"
+section = "net"
+priority = "optional"
+depends = "$auto"
+extended-description = "Native tray client for ntfy (ntfy.sh and self-hosted): notifications, message history and publishing, without a browser."
+assets = [
+    ["target/release/ntfy-desktop-native", "usr/bin/", "755"],
+    ["assets/ntfy-desktop-native.desktop", "usr/share/applications/", "644"],
+    ["assets/icon-16.png", "usr/share/icons/hicolor/16x16/apps/ntfy-desktop-native.png", "644"],
+    ["assets/icon-32.png", "usr/share/icons/hicolor/32x32/apps/ntfy-desktop-native.png", "644"],
+    ["assets/icon-48.png", "usr/share/icons/hicolor/48x48/apps/ntfy-desktop-native.png", "644"],
+    ["assets/icon-64.png", "usr/share/icons/hicolor/64x64/apps/ntfy-desktop-native.png", "644"],
+    ["assets/icon-256.png", "usr/share/icons/hicolor/256x256/apps/ntfy-desktop-native.png", "644"],
+]
