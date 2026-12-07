@@ -12,11 +12,18 @@ const MAX_SIDE: u32 = 4096;
 
 impl Attachment {
     /// Whether to offer a preview button: an image of known-small or unknown size.
+    /// External attachments (`Attach:` header, e.g. from Seerr) carry no type; the file
+    /// extension decides then. The worker's 2 MB read limit still applies.
     pub fn is_previewable(&self) -> bool {
-        self.mime
-            .as_deref()
-            .is_some_and(|m| m.starts_with("image/"))
-            && self.size.is_none_or(|s| s <= MAX_BYTES as u64)
+        let image = match self.mime.as_deref() {
+            Some(m) => m.starts_with("image/"),
+            None => {
+                let path = self.url.split(['?', '#']).next().unwrap_or("");
+                let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+                matches!(ext.as_str(), "png" | "jpg" | "jpeg")
+            }
+        };
+        image && self.size.is_none_or(|s| s <= MAX_BYTES as u64)
     }
 }
 
@@ -128,5 +135,14 @@ mod tests {
         assert!(a("image/jpeg", None).is_previewable());
         assert!(!a("image/png", Some(MAX_BYTES as u64 + 1)).is_previewable());
         assert!(!a("text/plain", Some(10)).is_previewable());
+        let ext = |url: &str| Attachment {
+            name: "x".into(),
+            url: url.into(),
+            mime: None,
+            size: None,
+        };
+        assert!(ext("https://image.tmdb.org/t/p/w600/poster.JPG?x=1").is_previewable());
+        assert!(!ext("https://example.com/file.zip").is_previewable());
+        assert!(!ext("https://example.com/").is_previewable());
     }
 }
