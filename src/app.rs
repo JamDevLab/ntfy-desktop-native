@@ -116,6 +116,9 @@ pub struct App {
     /// Arrival time (egui clock) of messages still fading in, by message id. A message that
     /// arrives while the window is hidden is older than the fade by the time it shows.
     fresh: HashMap<String, f64>,
+    /// Clear in progress: start time and the topic being cleared (None = all). The cards fade
+    /// out first, then the messages go.
+    clearing: Option<(f64, Option<String>)>,
     /// Messages that arrived while the messages tab was not visible.
     unread: usize,
     worker: UnboundedSender<UiCommand>,
@@ -185,6 +188,7 @@ impl App {
             draft: Draft::from(&p.cfg),
             status: vec![(false, None); p.cfg.servers.len()],
             fresh: HashMap::new(),
+            clearing: None,
             shown_settings: false,
             view_since: f64::NEG_INFINITY,
             server_open: vec![p.cfg.servers.len() <= 1; p.cfg.servers.len()],
@@ -723,7 +727,6 @@ impl App {
         topics.sort_unstable();
         topics.dedup();
         let no_topics = topics.is_empty();
-        let mut cleared = false;
         let mut toggle_mute = None;
         let (shown, more) = split_pinned(&topics, self.cfg.pinned.as_deref());
         let mut pin_change: Option<Vec<String>> = None;
@@ -949,12 +952,8 @@ impl App {
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Always visible so the bar does not jump; clears only the selected topic.
-                if icon_button(ui, icon::BROOM, t.clear).clicked() {
-                    match &self.topic_filter {
-                        Some(f) => self.messages.retain(|e| e.msg.topic != *f),
-                        None => self.messages.clear(),
-                    }
-                    cleared = true;
+                if icon_button(ui, icon::BROOM, t.clear).clicked() && self.clearing.is_none() {
+                    self.clearing = Some((ui.input(|i| i.time), self.topic_filter.clone()));
                 }
                 ui.add(
                     input(&mut self.search)
@@ -994,8 +993,19 @@ impl App {
             }
             self.apply_config(cfg);
         }
-        if cleared && let Err(e) = self.cache.rewrite(&self.messages) {
-            eprintln!("message cache: {e}");
+        let now = ui.input(|i| i.time);
+        if let Some((t0, topic)) = &self.clearing
+            && now - t0 >= f64::from(theme::ANIM_FADE)
+        {
+            match topic {
+                Some(f) => self.messages.retain(|e| e.msg.topic != *f),
+                None => self.messages.clear(),
+            }
+            self.clearing = None;
+            self.rewrite_cache();
+        }
+        if self.clearing.is_some() {
+            ui.ctx().request_repaint(); // only while the fade runs
         }
         let dark = ui.visuals().dark_mode;
         let visible: Vec<&Entry> = self
@@ -1026,7 +1036,6 @@ impl App {
                 ),
             };
         }
-        let now = ui.input(|i| i.time);
         let mut fire = None;
         let mut delete = None;
         egui::ScrollArea::vertical()
@@ -1038,6 +1047,12 @@ impl App {
                     let mut del = false;
                     let age = self.fresh.get(&entry.msg.id).map(|t0| now - t0);
                     let card = ui.scope(|ui| {
+                        if let Some((t0, topic)) = &self.clearing
+                            && topic.as_ref().is_none_or(|f| *f == entry.msg.topic)
+                        {
+                            let k = ((now - t0) as f32 / theme::ANIM_FADE).clamp(0.0, 1.0);
+                            ui.set_opacity(1.0 - k);
+                        }
                         if let Some(age) = age {
                             let fade = (age as f32 / theme::ANIM_FADE).clamp(0.0, 1.0);
                             ui.set_opacity(fade);

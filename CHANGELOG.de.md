@@ -8,6 +8,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Neu
 
+- Beim Leeren (Besen) blenden die Karten aus, bevor sie verschwinden.
 - Symbole stammen jetzt aus Material Design Icons (Outline-Stil) statt aus Phosphor.
 - Prioritätsfarben: hoch und dringend bekommen einen farbigen Streifen und ein Etikett, dringende Karten einen leichten Rotton; unter Einstellungen → Allgemein lässt sich jede der fünf Prioritäten einzeln ein- und ausschalten und einfärben.
 - Tray-App mit nativen Benachrichtigungen unter Windows und Linux; Schließen lässt sie im Tray, `--minimized` startet versteckt.
