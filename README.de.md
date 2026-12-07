@@ -2,7 +2,7 @@
 
 <img src="docs/icon.svg" width="96" alt="">
 
-# ntfy-desktop-native
+# ntfy Desktop Native
 
 ### Native ntfy-Benachrichtigungen auf dem Desktop
 
@@ -17,9 +17,9 @@
 Eine kleine Tray-App für [ntfy](https://ntfy.sh) unter Windows und Linux. Sie abonniert deine Topics auf ntfy.sh oder deinem eigenen Server, zeigt native Desktop-Benachrichtigungen und hält einen Verlauf im Chat-Stil. In Rust geschrieben, ohne Browser-Engine, daher deutlich schlanker als Electron-Clients.
 
 <p align="center">
-  <img src="docs/screenshots/de/messages-dark.png" width="300" alt="Nachrichtenliste, dunkel">
-  <img src="docs/screenshots/de/messages-light.png" width="300" alt="Nachrichtenliste, hell">
-  <img src="docs/screenshots/de/settings.png" width="300" alt="Einstellungen, Tab Benachrichtigungen">
+  <img src="docs/screenshots/de/messages-dark.png" width="260" alt="Nachrichtenliste, dunkel">
+  <img src="docs/screenshots/de/messages-light.png" width="260" alt="Nachrichtenliste, hell">
+  <img src="docs/screenshots/de/settings.png" width="260" alt="Einstellungen, Tab Benachrichtigungen">
 </p>
 
 ## Funktionen

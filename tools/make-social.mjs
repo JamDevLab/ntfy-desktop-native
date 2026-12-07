@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 // ---- Edit this block per project ------------------------------------------------------------
 const CONFIG = {
-  name: 'ntfy-desktop-native',
+  name: 'ntfy Desktop Native',
   tag: 'Native ntfy notifications on your desktop',                       // same text as in the README header
   sub: ['Tray app for ntfy.sh and self-hosted servers', 'Windows and Linux, written in Rust'],  // one or two short lines
   foot: ['AGPL-3.0', 'Rust', 'ntfy'],  // shown after "Open source ·"
@@ -23,7 +23,7 @@ const CONFIG = {
   variant: 'window',
   phones: ['docs/screenshots/en/1.png', 'docs/screenshots/en/2.png', 'docs/screenshots/en/3.png'],
   watches: ['docs/screenshots/en/1.png', 'docs/screenshots/en/2.png', 'docs/screenshots/en/3.png'],
-  window: { image: 'docs/screenshots/en/messages-dark.png', title: 'ntfy-desktop-native' },
+  window: { image: 'docs/screenshots/en/messages-dark.png', title: 'ntfy Desktop Native' },
   terminal: { file: 'docs/social-terminal.txt', title: 'bash' },
   chips: ['Native toasts', 'Light & dark', 'Multi-server'],
   out: 'docs/social-preview.png',
