@@ -449,7 +449,6 @@ impl App {
             });
     }
 
-    /// Save button and notice, pinned below the settings so every sub-tab shows them.
     /// Stores the draft (secrets, config file, autostart) and applies it; true if all of it worked.
     fn save(&mut self) -> bool {
         let t = self.t;
@@ -517,6 +516,7 @@ impl App {
         });
     }
 
+    /// Save button and notice, pinned below the settings so every sub-tab shows them.
     pub(super) fn save_bar(&mut self, ui: &mut egui::Ui) {
         let t = self.t;
         ui.add_space(theme::GAP / 2.0);

@@ -508,8 +508,6 @@ impl App {
     }
 }
 
-/// Gear that opens the settings. A red badge at its top right marks a server problem; the hover
-/// text and the accessible label give the status in words, so color is not the only signal.
 /// A topic chip with the unread number (accent colored) after the label, if there is any.
 fn chip_button<'a>(selected: bool, label: RichText, unread: usize) -> egui::Button<'a> {
     if unread == 0 {
@@ -522,6 +520,8 @@ fn chip_button<'a>(selected: bool, label: RichText, unread: usize) -> egui::Butt
     egui::Button::selectable(selected, (label, egui::Atom::grow(), badge))
 }
 
+/// Gear that opens the settings. A red badge at its top right marks a server problem; the hover
+/// text and the accessible label give the status in words, so color is not the only signal.
 fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> bool {
     let resp = icon_button(ui, icon::COG, &format!("{}\n{status}", t.settings));
     if problem {
