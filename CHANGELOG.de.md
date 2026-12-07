@@ -51,5 +51,10 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Server-Karten in den Einstellungen sind einklappbar; die Kopfzeile zeigt Namen und Statusfarbe. Bei mehreren Servern startet nur ein neu hinzugefügter aufgeklappt.
 - Angedocktes Fenster sitzt bündig in der unteren rechten Ecke des Arbeitsbereichs (kein Abstand).
 - Schaltfläche "Jetzt neu starten" neben den Neustart-Hinweisen: speichert, startet die App sichtbar neu und beendet die alte Instanz.
+- Icon-Buttons (Zahnrad, Leeren, Sendeoptionen, Anheften) sind rahmenlos mit größeren, zentrierten Icons; beim Überfahren blendet ein dezenter Hintergrund und die Akzentfarbe ein.
+- Genau 4 px zwischen Nachrichtenkarten (vorher 12 px).
+- Das Menü "Mehr" scrollt mit dem Mausrad, wenn es viele Topics enthält.
+- Der Schalter für die Sendeoptionen zeigt im geöffneten Zustand ein Einklapp-Icon ("Optionen ausblenden"); die Leiste bleibt an ihrem Platz, die Optionen gleiten auf und zu.
+- Dezente Animationen (120 bis 200 ms, keine im Leerlauf): Server-Karten klappen animiert auf und zu, neue Nachrichten blenden ein, Topic-Chips blenden beim Überfahren ein, und die Ansicht blendet beim Wechsel zwischen Nachrichten und Einstellungen über.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

@@ -52,5 +52,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Server cards in the settings collapse; the header shows the name and status color. With several servers only a newly added one starts open.
 - Docked window style sits flush in the bottom right corner of the work area (no gap).
 - "Restart now" button next to the restart hints: saves, relaunches the app visibly and quits the old instance.
+- Icon buttons (gear, clear, send options, pin) are frameless with larger, centered icons; hover fades in a soft background and the accent color.
+- Exactly 4 px between message cards (it was 12 px).
+- The "More" menu scrolls with the mouse wheel when it has many topics.
+- The send options toggle shows a collapse icon while open ("Hide options"); the bar row stays in place, and the options slide open and closed.
+- Subtle animations (120 to 200 ms, none while idle): server cards expand and collapse, new messages fade in, topic chips fade on hover, and the view fades when switching between messages and settings.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
