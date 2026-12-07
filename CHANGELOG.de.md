@@ -23,7 +23,8 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Nachrichten aus der App senden: Topic-Auswahl, Nachrichtenfeld und Senden-Knopf unter der Nachrichtenliste; Fehler wie 401/403 erscheinen direkt dort.
 - Eigene, aus der App gesendete Nachrichten erzeugen keinen Toast mehr.
 - Suchfeld über der Nachrichtenliste (Titel, Text und Topic).
-- Ungelesen-Zähler im Reiter Nachrichten und im Tray-Tooltip.
+- Ungelesen-Zähler im Tray-Tooltip.
+- Zahnrad am Ende der Topic-Chips öffnet die Einstellungen; ein rotes Abzeichen darauf zeigt ein Serverproblem, der Hover-Text nennt den Status in Worten (mit Fehlern pro Server). Keine Tab-Leiste und kein Status-Punkt mehr: Die Nachrichtenliste ist die Hauptansicht, die Einstellungen haben einen Zurück-Button mit den Unter-Reitern in derselben Zeile (Esc geht ebenfalls zurück).
 - Tray-Menü: Einstellungen (öffnet das Fenster direkt in den Einstellungen) und Neu verbinden.
 - Aktionsknöpfe aus ntfy-Nachrichten (view, http, copy) auf Karten und in Toasts; Hover zeigt das Ziel oder den zu kopierenden Text.
 - Nachrichten mit Markdown werden formatiert dargestellt (Überschriften, Listen, fett, kursiv, Code, Links).
@@ -37,7 +38,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Topics anheften: angeheftete Topics erscheinen als Filter-Chips (Rechtsklick: anheften, lösen, verschieben, oder per Drag & Drop sortieren), die übrigen liegen im Menü "Mehr". Der Button "Leeren" sitzt jetzt neben dem Suchfeld.
 - Bedienelemente nutzen die Phosphor-Icon-Schrift (mitgeliefert, MIT) statt Emoji und Textsymbolen; reine Icon-Buttons haben Tooltip und Barrierefreiheits-Label.
 - Kompaktere Topic-Chips (weniger Padding, kleinere Schrift, auch "Alle"); das Menü "Mehr" hat ein Aufklapp-Symbol, gleich hohe Zeilen mit Pin-Icon-Button und hebt das gewählte Topic hervor.
-- Der Verbindungsstatus im Header ist ein farbiger Punkt (grün verbunden, gelb verbindet/keine Topics, rot getrennt; pulsiert beim Verbinden); der Hover-Text nennt Status und Fehler pro Server, ein Klick verbindet neu.
 - Copyright-Zeile im Info-Bereich des Tabs Allgemein.
 - Optionaler Servername (Alias), der im Senden-Dropdown, im Status-Tooltip und in den Einstellungs-Karten statt der Adresse erscheint.
 - Das Fenster merkt sich Größe und Position (das Popup seine Größe), gespeichert beim Ausblenden oder Beenden; rahmenlose Fenster lassen sich über einen optionalen Eck-Griff in der Größe ändern.
@@ -47,7 +47,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Designrichtlinien (`docs/design.md`); Abstände, Schriftgrößen und Eckenradien folgen jetzt einem 4-px-Raster und der Windows-11-Schriftskala.
 - Einstellung „Griff zur Größenänderung“ (standardmäßig aus) für die rahmenlosen Fensterstile; er hat eine eigene Ecke, Inhalt liegt nie darunter. „Größe zurücksetzen“ stellt sofort die Standardgröße her und vergisst die gespeicherte Geometrie.
 - Einstellung Fensterstil: normales Fenster, Popup am Tray-Symbol oder rahmenloses Fenster unten rechts, das beim Fokusverlust nicht verschwindet. Alte Konfigurationen funktionieren weiter.
-- Höhere Tab-Leiste mit gleichem Abstand rund um den Status-Punkt.
 - Server-Karten in den Einstellungen sind einklappbar; die Kopfzeile zeigt Namen und Statusfarbe. Bei mehreren Servern startet nur ein neu hinzugefügter aufgeklappt.
 - Angedocktes Fenster sitzt bündig in der unteren rechten Ecke des Arbeitsbereichs (kein Abstand).
 - Schaltfläche "Jetzt neu starten" neben den Neustart-Hinweisen: speichert, startet die App sichtbar neu und beendet die alte Instanz.

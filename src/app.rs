@@ -457,9 +457,9 @@ impl App {
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
-    /// Colored dot: green connected, amber connecting or no topics, red offline. A click
-    /// reconnects. Meaning is in the hover text and accessible label, not only the color.
-    fn status_dot(&mut self, ui: &mut egui::Ui) {
+    /// Whether any server has a problem (offline or error), and the status in words:
+    /// per-server errors, "Connecting…", "Connected to n servers" or "No topics".
+    fn status_summary(&self) -> (bool, String) {
         let t = self.t;
         let active: Vec<_> = self
             .cfg
@@ -475,46 +475,19 @@ impl App {
                 _ => None,
             })
             .collect();
-        let connecting = failed.is_empty() && active.iter().any(|(_, (ok, _))| !ok);
-        let (color, text) = if active.is_empty() {
-            (theme::WARN, t.idle.to_string())
+        if active.is_empty() {
+            (false, t.idle.to_string())
         } else if !failed.is_empty() {
-            (theme::BAD, format!("{}: {}", t.offline, failed.join("; ")))
-        } else if connecting {
-            (theme::WARN, t.connecting.to_string())
+            (true, format!("{}: {}", t.offline, failed.join("; ")))
+        } else if active.iter().any(|(_, (ok, _))| !ok) {
+            (false, t.connecting.to_string())
         } else if active.len() == 1 {
-            (theme::OK, t.connected_one.to_string())
+            (false, t.connected_one.to_string())
         } else {
             (
-                theme::OK,
+                false,
                 t.connected_many.replace("{n}", &active.len().to_string()),
             )
-        };
-        let can_reconnect = !active.is_empty();
-        let size = egui::Vec2::splat(theme::STATUS_DOT);
-        let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-        let alpha = if connecting {
-            // Pulse only while connecting; otherwise nothing repaints.
-            ui.ctx().request_repaint_after(Duration::from_millis(50));
-            let phase = ui.input(|i| i.time) as f32 * 4.0;
-            0.35 + 0.65 * (0.5 + 0.5 * phase.sin())
-        } else {
-            1.0
-        };
-        ui.painter().circle_filled(
-            rect.center(),
-            theme::STATUS_DOT / 2.0,
-            color.gamma_multiply(alpha),
-        );
-        let hover = if can_reconnect {
-            format!("{text}\n{}", t.reconnect_hint)
-        } else {
-            text.clone()
-        };
-        let resp = resp.on_hover_text(hover);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &text));
-        if resp.clicked() && can_reconnect {
-            self.reconnect();
         }
     }
 
@@ -650,61 +623,30 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.hide_window(ctx);
         }
-        // Esc hides, unless it is meant for a text field or an open menu (they run later this
-        // frame and still see the key; `logic` runs before `ui`, so their state is from last frame).
+        // Esc leaves settings, or hides from the messages, unless it is meant for a text field or
+        // an open menu (they run later this frame and still see the key; `logic` runs before `ui`,
+        // so their state is from last frame).
         if focused
             && ctx.input(|i| i.key_pressed(egui::Key::Escape))
             && !ctx.egui_wants_keyboard_input()
             && !ctx.any_popup_open()
         {
-            self.hide_window(ctx);
+            if self.tab == Tab::Settings {
+                self.tab = Tab::Messages;
+            } else {
+                self.hide_window(ctx);
+            }
         }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         #[cfg(debug_assertions)]
         debug_screenshot(ui.ctx());
-        let t = self.t;
         self.track_geometry(ui.ctx());
         let grip = self.grip_corner(ui.ctx());
         if let Some(corner) = grip {
             self.resize_grip(ui.ctx(), corner);
         }
-        let header = egui::Frame::side_top_panel(ui.style()).inner_margin(theme::HEADER_PAD);
-        egui::Panel::top("top").frame(header).show(ui, |ui| {
-            // No extra spacing around the row: the panel's symmetric margin keeps the dot equally
-            // far from the top edge and the separator line; the right inset is matched below.
-            ui.horizontal(|ui| {
-                if grip == Some((true, true)) {
-                    ui.add_space(theme::GRIP_SIZE);
-                }
-                let label = if self.unread > 0 {
-                    format!("{} ({})", t.messages, self.unread)
-                } else {
-                    t.messages.to_string()
-                };
-                ui.selectable_value(
-                    &mut self.tab,
-                    Tab::Messages,
-                    RichText::new(label).size(theme::TITLE_SIZE),
-                );
-                ui.selectable_value(
-                    &mut self.tab,
-                    Tab::Settings,
-                    RichText::new(t.settings).size(theme::TITLE_SIZE),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if grip == Some((true, false)) {
-                        ui.add_space(theme::GRIP_SIZE);
-                    }
-                    // Same distance to the right edge as the dot has to the top edge.
-                    let screen = ui.ctx().content_rect();
-                    let top = ui.max_rect().center().y - theme::STATUS_DOT / 2.0 - screen.top();
-                    ui.add_space((top - (screen.right() - ui.max_rect().right())).max(0.0));
-                    self.status_dot(ui);
-                });
-            });
-        });
         match self.tab {
             Tab::Settings => {
                 egui::Panel::bottom("save")
@@ -717,9 +659,15 @@ impl eframe::App for App {
             }
             Tab::Messages => {}
         }
-        egui::CentralPanel::default().show(ui, |ui| match self.tab {
-            Tab::Messages => self.messages_ui(ui),
-            Tab::Settings => self.settings_ui(ui),
+        egui::CentralPanel::default().show(ui, |ui| {
+            // shortcut: a top grip costs a strip of height in every view, fine as it is off by default.
+            if matches!(grip, Some((true, _))) {
+                ui.add_space(theme::GRIP_SIZE / 2.0);
+            }
+            match self.tab {
+                Tab::Messages => self.messages_ui(ui),
+                Tab::Settings => self.settings_ui(ui),
+            }
         });
     }
 }
@@ -755,110 +703,127 @@ impl App {
                 name.to_string()
             }
         };
-        ui.horizontal_wrapped(|ui| {
-            let sp = ui.spacing_mut();
-            sp.button_padding = theme::CHIP_PAD;
-            sp.interact_size.y = theme::CHIP_HEIGHT;
-            sp.item_spacing = egui::vec2(theme::CHIP_GAP, theme::CHIP_GAP);
-            let chip = |text: String| RichText::new(text).size(theme::CHIP_SIZE);
-            if !topics.is_empty() {
-                ui.selectable_value(&mut self.topic_filter, None, chip(t.all_topics.into()));
-                for (i, topic) in shown.iter().enumerate() {
-                    let muted = muted_topics.iter().any(|m| m == topic);
-                    let selected = self.topic_filter.as_deref() == Some(topic);
-                    let resp = ui.add(
-                        egui::Button::selectable(selected, chip(label_of(topic)))
-                            .sense(egui::Sense::click_and_drag()),
-                    );
-                    if resp.clicked() {
-                        self.topic_filter = Some(topic.clone());
-                    }
-                    resp.dnd_set_drag_payload(topic.clone());
-                    if let Some(from) = resp.dnd_hover_payload::<String>()
-                        && *from != *topic
-                    {
-                        ui.painter().rect_stroke(
-                            resp.rect,
-                            egui::CornerRadius::same(theme::CONTROL_RADIUS),
-                            egui::Stroke::new(theme::DROP_STROKE, theme::ACCENT),
-                            egui::StrokeKind::Outside,
+        let (problem, status_text) = self.status_summary();
+        let mut open_settings = false;
+        // The gear sits at the right edge of the first row; the chips wrap in the space left of it.
+        ui.horizontal_top(|ui| {
+            let chips_width =
+                ui.available_width() - theme::CHIP_HEIGHT - ui.spacing().item_spacing.x;
+            ui.allocate_ui(egui::vec2(chips_width, 0.0), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    let sp = ui.spacing_mut();
+                    sp.button_padding = theme::CHIP_PAD;
+                    sp.interact_size.y = theme::CHIP_HEIGHT;
+                    sp.item_spacing = egui::vec2(theme::CHIP_GAP, theme::CHIP_GAP);
+                    let chip = |text: String| RichText::new(text).size(theme::CHIP_SIZE);
+                    if !topics.is_empty() {
+                        ui.selectable_value(
+                            &mut self.topic_filter,
+                            None,
+                            chip(t.all_topics.into()),
                         );
-                    }
-                    if let Some(from) = resp.dnd_release_payload::<String>() {
-                        edit(PinOp::MoveTo(&from, i));
-                    }
-                    resp.context_menu(|ui| {
-                        if ui.button(if muted { t.unmute } else { t.mute }).clicked() {
-                            toggle_mute = Some(topic.clone());
-                            ui.close();
-                        }
-                        if ui
-                            .button(format!("{} {}", icon::PUSH_PIN_SLASH, t.unpin))
-                            .clicked()
-                        {
-                            edit(PinOp::Unpin(topic));
-                            ui.close();
-                        }
-                        if ui.button(t.rename).clicked() {
-                            rename = Some(topic.clone());
-                            ui.close();
-                        }
-                        if i > 0 && ui.button(t.move_left).clicked() {
-                            edit(PinOp::MoveTo(topic, i - 1));
-                            ui.close();
-                        }
-                        if i + 1 < shown.len() && ui.button(t.move_right).clicked() {
-                            edit(PinOp::MoveTo(topic, i + 1));
-                            ui.close();
-                        }
-                    });
-                }
-                if !more.is_empty() {
-                    // Name the selected topic on the button when it is hidden in the menu.
-                    let hidden = self.topic_filter.as_ref().filter(|f| more.contains(f));
-                    let mut text = chip(match hidden {
-                        Some(f) => format!("{} {}", cfg.display_topic(f), icon::CARET_DOWN),
-                        None => format!("{} ({}) {}", t.more, more.len(), icon::CARET_DOWN),
-                    });
-                    if hidden.is_some() {
-                        text = text.color(theme::ACCENT).strong();
-                    }
-                    ui.menu_button(text, |ui| {
-                        ui.spacing_mut().item_spacing = egui::vec2(theme::GAP / 2.0, 2.0);
-                        ui.spacing_mut().button_padding = theme::BUTTON_PAD;
-                        ui.spacing_mut().interact_size.y = theme::CONTROL_HEIGHT;
-                        for topic in &more {
-                            ui.horizontal(|ui| {
-                                let selected = self.topic_filter.as_ref() == Some(topic);
-                                let size = egui::vec2(
-                                    theme::MENU_WIDTH
-                                        - theme::CONTROL_HEIGHT
-                                        - ui.spacing().item_spacing.x,
-                                    theme::CONTROL_HEIGHT,
+                        for (i, topic) in shown.iter().enumerate() {
+                            let muted = muted_topics.iter().any(|m| m == topic);
+                            let selected = self.topic_filter.as_deref() == Some(topic);
+                            let resp = ui.add(
+                                egui::Button::selectable(selected, chip(label_of(topic)))
+                                    .sense(egui::Sense::click_and_drag()),
+                            );
+                            if resp.clicked() {
+                                self.topic_filter = Some(topic.clone());
+                            }
+                            resp.dnd_set_drag_payload(topic.clone());
+                            if let Some(from) = resp.dnd_hover_payload::<String>()
+                                && *from != *topic
+                            {
+                                ui.painter().rect_stroke(
+                                    resp.rect,
+                                    egui::CornerRadius::same(theme::CONTROL_RADIUS),
+                                    egui::Stroke::new(theme::DROP_STROKE, theme::ACCENT),
+                                    egui::StrokeKind::Outside,
                                 );
-                                if ui
-                                    .add(
-                                        egui::Button::selectable(
-                                            selected,
-                                            (label_of(topic), egui::Atom::grow()),
-                                        )
-                                        .min_size(size),
-                                    )
-                                    .clicked()
-                                {
-                                    self.topic_filter = Some(topic.clone());
+                            }
+                            if let Some(from) = resp.dnd_release_payload::<String>() {
+                                edit(PinOp::MoveTo(&from, i));
+                            }
+                            resp.context_menu(|ui| {
+                                if ui.button(if muted { t.unmute } else { t.mute }).clicked() {
+                                    toggle_mute = Some(topic.clone());
                                     ui.close();
                                 }
-                                if icon_button(ui, icon::PUSH_PIN, t.pin).clicked() {
-                                    edit(PinOp::Pin(topic));
+                                if ui
+                                    .button(format!("{} {}", icon::PUSH_PIN_SLASH, t.unpin))
+                                    .clicked()
+                                {
+                                    edit(PinOp::Unpin(topic));
+                                    ui.close();
+                                }
+                                if ui.button(t.rename).clicked() {
+                                    rename = Some(topic.clone());
+                                    ui.close();
+                                }
+                                if i > 0 && ui.button(t.move_left).clicked() {
+                                    edit(PinOp::MoveTo(topic, i - 1));
+                                    ui.close();
+                                }
+                                if i + 1 < shown.len() && ui.button(t.move_right).clicked() {
+                                    edit(PinOp::MoveTo(topic, i + 1));
                                     ui.close();
                                 }
                             });
                         }
-                    });
-                }
-            }
+                        if !more.is_empty() {
+                            // Name the selected topic on the button when it is hidden in the menu.
+                            let hidden = self.topic_filter.as_ref().filter(|f| more.contains(f));
+                            let mut text = chip(match hidden {
+                                Some(f) => format!("{} {}", cfg.display_topic(f), icon::CARET_DOWN),
+                                None => format!("{} ({}) {}", t.more, more.len(), icon::CARET_DOWN),
+                            });
+                            if hidden.is_some() {
+                                text = text.color(theme::ACCENT).strong();
+                            }
+                            ui.menu_button(text, |ui| {
+                                ui.spacing_mut().item_spacing = egui::vec2(theme::GAP / 2.0, 2.0);
+                                ui.spacing_mut().button_padding = theme::BUTTON_PAD;
+                                ui.spacing_mut().interact_size.y = theme::CONTROL_HEIGHT;
+                                for topic in &more {
+                                    ui.horizontal(|ui| {
+                                        let selected = self.topic_filter.as_ref() == Some(topic);
+                                        let size = egui::vec2(
+                                            theme::MENU_WIDTH
+                                                - theme::CONTROL_HEIGHT
+                                                - ui.spacing().item_spacing.x,
+                                            theme::CONTROL_HEIGHT,
+                                        );
+                                        if ui
+                                            .add(
+                                                egui::Button::selectable(
+                                                    selected,
+                                                    (label_of(topic), egui::Atom::grow()),
+                                                )
+                                                .min_size(size),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.topic_filter = Some(topic.clone());
+                                            ui.close();
+                                        }
+                                        if icon_button(ui, icon::PUSH_PIN, t.pin).clicked() {
+                                            edit(PinOp::Pin(topic));
+                                            ui.close();
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    }
+                });
+            });
+            open_settings = gear_button(ui, t, problem, &status_text);
         });
+        if open_settings {
+            self.tab = Tab::Settings;
+        }
         if let Some(topic) = rename {
             let text = self
                 .cfg
@@ -1012,7 +977,15 @@ impl App {
     fn settings_ui(&mut self, ui: &mut egui::Ui) {
         let t = self.t;
         let dark = ui.visuals().dark_mode;
-        ui.horizontal(|ui| {
+        // One row with the way back and the sub-tabs; it wraps below the button where it does not fit.
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .button(format!("{} {}", icon::ARROW_LEFT, t.messages))
+                .clicked()
+            {
+                self.tab = Tab::Messages;
+            }
+            ui.separator();
             for (tab, label) in [
                 (SettingsTab::Server, t.tab_server),
                 (SettingsTab::Notifications, t.notifications),
@@ -1512,7 +1485,7 @@ fn os_work_area(_ppp: f32) -> Option<popup::Rect> {
     None
 }
 
-/// Status dot color and hover text of one server card, same rules as `App::status_dot`.
+/// Status dot color and hover text of one server card, same rules as `App::status_summary`.
 fn server_state(
     t: &Strings,
     server: &Server,
@@ -1542,6 +1515,35 @@ fn time_edit(ui: &mut egui::Ui, minutes: &mut u16) {
             .custom_formatter(|v, _| format!("{v:02}")),
     );
     *minutes = h * 60 + m;
+}
+
+/// Gear that opens the settings. A red badge at its top right marks a server problem; the hover
+/// text and the accessible label give the status in words, so color is not the only signal.
+fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> bool {
+    let label = format!("{}\n{status}", t.settings);
+    let resp = ui
+        .scope(|ui| {
+            ui.spacing_mut().interact_size.y = theme::CHIP_HEIGHT;
+            ui.add(
+                egui::Button::new(RichText::new(icon::GEAR).size(theme::BODY_SIZE))
+                    .min_size(egui::Vec2::splat(theme::CHIP_HEIGHT)),
+            )
+        })
+        .inner
+        .on_hover_text(&label);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+    if problem {
+        let center =
+            resp.rect.right_top() + egui::vec2(-theme::STATUS_DOT / 2.0, theme::STATUS_DOT / 2.0);
+        let painter = ui.painter();
+        painter.circle_filled(center, theme::STATUS_DOT / 2.0, theme::BAD);
+        painter.circle_stroke(
+            center,
+            theme::STATUS_DOT / 2.0,
+            egui::Stroke::new(1.0, ui.visuals().panel_fill),
+        );
+    }
+    resp.clicked()
 }
 
 /// Icon-only button: tooltip for sighted users, the same text as accessible label.

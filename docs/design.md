@@ -11,7 +11,7 @@ All values live in `src/theme.rs`. This file names the tokens and gives the reas
 3. **Type ramp.** Fluent: Caption 12/16, Body 14/20, Body Strong 14/20 semibold, Body Large 18/24. Text below 12 px regular is illegible, so nothing is smaller than Caption. Sentence case, no italics, no bold beyond one emphasis step.
 4. **Radii.** Fluent: 8 for top-level containers (windows, flyouts, dialogs), 4 for in-page controls, 0 where straight edges meet. Cards are in-page containers but large, so they take 8; chips, buttons and inputs take 4.
 5. **Icons.** Phosphor (bundled font), one weight. An icon-only button always has hover text and an accessible label.
-6. **Color is a token.** No `Color32` literal outside `theme.rs`. Meaning is never only color: status has hover text and an accessible label, priority has a text label next to the stripe.
+6. **Color is a token.** No `Color32` literal outside `theme.rs`. Meaning is never only color: the gear's error badge and the server dots have hover text and an accessible label, priority has a text label next to the stripe.
 7. **Contrast.** Text and icons reach WCAG AA (4.5:1 text, 3:1 large text and non-text) in light and dark. Check new colors before adding them.
 8. **Settings fit without scrolling** at the default 440 x 640 window, in both languages. If a tab grows, move something out instead of adding a scroll area.
 
@@ -28,10 +28,10 @@ All values live in `src/theme.rs`. This file names the tokens and gives the reas
 | Radius of cards | `CARD_RADIUS` |
 | Radius of controls | `CONTROL_RADIUS` |
 | Window and flyout radius (drawn by the OS) | none: borderless windows get the OS corners |
-| Status dot, priority stripe, resize grip | `STATUS_DOT`, `STRIPE_WIDTH`, `GRIP_SIZE` |
+| Status dot (settings cards, gear badge), priority stripe, resize grip | `STATUS_DOT`, `STRIPE_WIDTH`, `GRIP_SIZE` |
 | Brand and state colors, text on accent | `ACCENT`, `OK`, `WARN`, `BAD`, `URGENT`, `HIGH`, `ON_ACCENT` |
 | Text and surface colors per theme | `muted()`, `card_fill()`, `card_stroke()`, `visuals()` |
 
 ## Checking a change
 
-Take screenshots of the messages list and every settings tab in light and dark (see `CLAUDE.md`), confirm the settings tabs do not scroll, and run `.tools/measure.sh` if the header changed.
+Take screenshots of the messages list and every settings tab in light and dark (see `CLAUDE.md`), confirm the settings tabs do not scroll, and check the gear's red badge with an unreachable second server.

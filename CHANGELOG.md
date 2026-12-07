@@ -25,7 +25,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Send messages from the app: topic dropdown, message field and Send button below the message list; errors such as 401/403 show inline.
 - Own messages sent from the app no longer pop up as a toast.
 - Search field above the message list (title, text and topic).
-- Unread count in the Messages tab and the tray tooltip.
+- Unread count in the tray tooltip.
+- Gear button at the end of the topic chips opens the settings; a red badge on it marks a server problem, and its hover text gives the status in words (with per-server errors). No tab bar or status dot any more: the message list is the main view, and settings have a back button with the sub-tabs on the same row (Esc also goes back).
 - Tray menu: Settings (opens the window on the settings view) and Reconnect.
 - Action buttons from ntfy messages (view, http, copy) on cards and in toasts; hover shows the target or the text to copy.
 - Messages with Markdown render formatted (headings, lists, bold, italic, code, links).
@@ -39,7 +40,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Pin topics: pinned topics show as filter chips (right-click: pin, unpin, move, or drag to reorder), the rest sit in a "More" menu. The Clear button moved next to the search box.
 - UI controls use the Phosphor icon font (bundled, MIT) instead of emoji and text symbols; icon-only buttons have a tooltip and an accessible label.
 - Compact topic chips (smaller padding and font, also "All"); the "More" menu has a drop-down icon, rows of equal height with a pin icon button, and the selected topic highlighted.
-- Header status is a colored dot (green connected, amber connecting or no topics, red offline; pulses while connecting); hover text names the state and per-server errors, a click reconnects.
 - Copyright line in the About section of the General tab.
 - Optional server name (alias) shown in the publish dropdown, the status tooltip and the settings cards instead of the address.
 - The window remembers its size and position (and the popup its size), saved when it hides or quits; borderless windows can be resized with an optional corner grip.
@@ -47,7 +47,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Topic labels: right-click a topic chip, "Rename…", to give it a display label (may start with an emoji). Shown on chips, in the More menu, on cards and in the send dropdown; subscriptions and filters keep the real topic name.
 - About line in Settings → General with version, copyright and license; the link goes to the project page.
 - Design guidelines (`docs/design.md`); spacing, type sizes and corner radii now follow a 4 px grid and the Windows 11 type ramp.
-- Taller tab bar with equal space around the status dot.
 - Server cards in the settings collapse; the header shows the name and status color. With several servers only a newly added one starts open.
 - Docked window style sits flush in the bottom right corner of the work area (no gap).
 - "Restart now" button next to the restart hints: saves, relaunches the app visibly and quits the old instance.
