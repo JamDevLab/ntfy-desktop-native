@@ -28,6 +28,7 @@ cargo build --release --target x86_64-pc-windows-gnu   # Windows exe via mingw-w
   - `secret.rs`: passwords/tokens in the OS credential store (keyring), never in the config file.
   - `tray.rs`, `instance.rs` (single instance via localhost port 47913), `i18n.rs` (EN/DE texts).
   - `theme.rs`: colors, spacing, radii and the emoji font; the only place for design values.
+  - Design rules (density, 4 px grid, type ramp, radii, contrast) and the tokens they map to: `docs/design.md`.
 - Dev screenshots without a screen grabber: `NTFY_SCREENSHOT=.tools/x.ppm [NTFY_THEME=light] XDG_CONFIG_HOME=$PWD/.tools/xdg XDG_DATA_HOME=$PWD/.tools/xdg-data cargo run` (absolute paths, `directories` ignores relative ones) (debug builds only); fake server: `python3 tools/fake_ntfy.py 18080`, convert with `python3 tools/ppm2png.py in.ppm out.png`.
 
 Threads: main thread owns eframe and the tray and never blocks on I/O. The worker talks to the UI only via channels (`UiCommand` to the worker, `WorkerEvent` to the UI followed by `ctx.request_repaint()`).

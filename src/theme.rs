@@ -2,47 +2,52 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Margin, Stroke, Visuals};
 
-pub const ACCENT: Color32 = Color32::from_rgb(0x33, 0x85, 0x74);
+pub const ACCENT: Color32 = Color32::from_rgb(0x2f, 0x7d, 0x6d);
 pub const OK: Color32 = Color32::from_rgb(0x2e, 0xa0, 0x43);
 /// Connecting or nothing to connect to.
 pub const WARN: Color32 = Color32::from_rgb(0xe6, 0xa7, 0x00);
 /// Popup resize grip (square, in a corner).
 pub const GRIP_SIZE: f32 = 16.0;
-pub const STATUS_DOT: f32 = 10.0;
+pub const STATUS_DOT: f32 = 8.0;
+/// Text on an accent-filled button.
+pub const ON_ACCENT: Color32 = Color32::WHITE;
+/// Body (egui Body and Button) and Body Large (headings) of the type ramp; see docs/design.md.
+pub const BODY_SIZE: f32 = 14.0;
+pub const HEADING_SIZE: f32 = 18.0;
 pub const BAD: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
 pub const URGENT: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
 pub const HIGH: Color32 = Color32::from_rgb(0xe0, 0x8a, 0x1e);
 
 /// One radius for cards and one for everything inside them (chips, buttons, inputs).
-pub const CARD_RADIUS: u8 = 10;
-pub const CONTROL_RADIUS: u8 = 6;
+pub const CARD_RADIUS: u8 = 8;
+pub const CONTROL_RADIUS: u8 = 4;
 pub const GAP: f32 = 8.0;
 /// Space between rows inside a message card, and between cards.
-pub const ROW_GAP: f32 = 3.0;
-pub const CARD_GAP: f32 = 6.0;
+pub const ROW_GAP: f32 = 4.0;
+pub const CARD_GAP: f32 = 8.0;
 pub const CARD_PAD: i8 = 12;
 /// Chips, buttons and inputs share this height.
 pub const CONTROL_HEIGHT: f32 = 28.0;
 /// Topic filter chips: tighter than buttons so a row of them stays low.
-pub const CHIP_PAD: egui::Vec2 = egui::vec2(7.0, 2.0);
-pub const CHIP_SIZE: f32 = 12.5;
-pub const CHIP_HEIGHT: f32 = 22.0;
+pub const CHIP_PAD: egui::Vec2 = egui::vec2(8.0, 4.0);
+pub const CHIP_SIZE: f32 = 12.0;
+pub const CHIP_HEIGHT: f32 = 24.0;
 pub const CHIP_GAP: f32 = 4.0;
 /// Width of the "More" menu; each row is a topic and a pin button at `CONTROL_HEIGHT`.
 pub const MENU_WIDTH: f32 = 200.0;
-pub const BUTTON_PAD: egui::Vec2 = egui::vec2(10.0, 4.0);
+pub const BUTTON_PAD: egui::Vec2 = egui::vec2(8.0, 4.0);
 pub const INPUT_MARGIN: Margin = Margin::symmetric(8, 4);
-pub const TITLE_SIZE: f32 = 15.0;
-pub const META_SIZE: f32 = 11.0;
+pub const TITLE_SIZE: f32 = 14.0;
+pub const META_SIZE: f32 = 12.0;
 /// Width of the priority stripe on a card's left edge.
 /// Outline on a chip while another chip is dragged over it.
 pub const DROP_STROKE: f32 = 1.5;
-pub const STRIPE_WIDTH: f32 = 3.0;
-pub const PUBLISH_TOPIC_WIDTH: f32 = 110.0;
+pub const STRIPE_WIDTH: f32 = 4.0;
+pub const PUBLISH_TOPIC_WIDTH: f32 = 112.0;
 /// Room left for the options toggle and the send button next to the message field.
-pub const PUBLISH_BUTTON_WIDTH: f32 = 130.0;
+pub const PUBLISH_BUTTON_WIDTH: f32 = 128.0;
 /// Room for the priority combo and the Markdown checkbox in the advanced send rows.
-pub const PUBLISH_PRIORITY_WIDTH: f32 = 130.0;
+pub const PUBLISH_PRIORITY_WIDTH: f32 = 128.0;
 pub const PUBLISH_MARKDOWN_WIDTH: f32 = 100.0;
 
 /// Card background per theme.
@@ -122,6 +127,18 @@ pub fn apply(ctx: &egui::Context) {
         s.spacing.button_padding = BUTTON_PAD;
         s.spacing.window_margin = Margin::same(CARD_PAD);
         s.spacing.interact_size.y = CONTROL_HEIGHT;
+        // Nothing below Caption (12): egui's default Small is 9.
+        for (style, size) in [
+            (egui::TextStyle::Small, META_SIZE),
+            (egui::TextStyle::Body, BODY_SIZE),
+            (egui::TextStyle::Button, BODY_SIZE),
+            (egui::TextStyle::Monospace, META_SIZE),
+            (egui::TextStyle::Heading, HEADING_SIZE),
+        ] {
+            if let Some(f) = s.text_styles.get_mut(&style) {
+                f.size = size;
+            }
+        }
     });
 }
 

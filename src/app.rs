@@ -1242,7 +1242,7 @@ impl App {
         ui.horizontal(|ui| {
             if ui
                 .add(
-                    egui::Button::new(RichText::new(t.save).strong().color(egui::Color32::WHITE))
+                    egui::Button::new(RichText::new(t.save).strong().color(theme::ON_ACCENT))
                         .fill(theme::ACCENT)
                         .min_size(egui::vec2(120.0, 32.0)),
                 )
