@@ -38,5 +38,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - UI controls use the Phosphor icon font (bundled, MIT) instead of emoji and text symbols; icon-only buttons have a tooltip and an accessible label.
 - Compact topic chips (smaller padding and font, also "All"); the "More" menu has a drop-down icon, rows of equal height with a pin icon button, and the selected topic highlighted.
 - Header status is a colored dot (green connected, amber connecting or no topics, red offline; pulses while connecting); hover text names the state and per-server errors, a click reconnects.
+- Copyright line in the About section of the General tab.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

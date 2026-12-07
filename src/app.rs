@@ -889,6 +889,9 @@ impl App {
                     }
 
                     ui.add_space(theme::GAP);
+                    ui.label(
+                        RichText::new("Copyright (C) 2026 JamDevLab").color(theme::muted(dark)),
+                    );
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
                         ui.label(
