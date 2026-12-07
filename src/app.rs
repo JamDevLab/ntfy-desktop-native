@@ -125,6 +125,8 @@ pub struct App {
     hidden_at: Option<Instant>,
     /// Popup started visible: move it to the tray corner on the first frame.
     place_on_start: bool,
+    /// Topic being given a label, with the text typed so far.
+    renaming: Option<(String, String)>,
     /// Last size and position seen while visible, saved when the window hides or quits.
     geom: Option<WindowGeom>,
 }
@@ -207,6 +209,7 @@ impl App {
             hidden_at: None,
             place_on_start: p.popup && !p.minimized,
             geom: None,
+            renaming: None,
         }
     }
 
@@ -655,12 +658,15 @@ impl App {
         let pinned = self.cfg.pinned.as_deref();
         let mut edit = |op: PinOp| pin_change = Some(apply_pin_op(&topics, pinned, op));
         let muted_topics = &self.cfg.notify.muted_topics;
+        let cfg = &self.cfg;
+        let mut rename = None;
         // Marker as text so mute state is not carried by color alone.
         let label_of = |topic: &str| {
+            let name = cfg.display_topic(topic);
             if muted_topics.iter().any(|m| m == topic) {
-                format!("{} {topic}", icon::BELL_SLASH)
+                format!("{} {name}", icon::BELL_SLASH)
             } else {
-                topic.to_string()
+                name.to_string()
             }
         };
         ui.horizontal_wrapped(|ui| {
@@ -707,6 +713,10 @@ impl App {
                             edit(PinOp::Unpin(topic));
                             ui.close();
                         }
+                        if ui.button(t.rename).clicked() {
+                            rename = Some(topic.clone());
+                            ui.close();
+                        }
                         if i > 0 && ui.button(t.move_left).clicked() {
                             edit(PinOp::MoveTo(topic, i - 1));
                             ui.close();
@@ -721,7 +731,7 @@ impl App {
                     // Name the selected topic on the button when it is hidden in the menu.
                     let hidden = self.topic_filter.as_ref().filter(|f| more.contains(f));
                     let mut text = chip(match hidden {
-                        Some(f) => format!("{f} {}", icon::CARET_DOWN),
+                        Some(f) => format!("{} {}", cfg.display_topic(f), icon::CARET_DOWN),
                         None => format!("{} ({}) {}", t.more, more.len(), icon::CARET_DOWN),
                     });
                     if hidden.is_some() {
@@ -763,6 +773,37 @@ impl App {
                 }
             }
         });
+        if let Some(topic) = rename {
+            let text = self
+                .cfg
+                .topic_labels
+                .get(&topic)
+                .cloned()
+                .unwrap_or_default();
+            self.renaming = Some((topic, text));
+        }
+        let mut label_change = None;
+        if let Some((topic, text)) = &mut self.renaming {
+            let resp = ui.add(
+                input(text)
+                    .hint_text(format!("{topic}: {}", t.rename_hint))
+                    .desired_width(f32::INFINITY),
+            );
+            let (esc, enter) = ui.input(|i| {
+                (
+                    i.key_pressed(egui::Key::Escape),
+                    i.key_pressed(egui::Key::Enter),
+                )
+            });
+            if enter {
+                label_change = Some((topic.clone(), text.trim().to_string()));
+            }
+            if esc || enter || resp.lost_focus() {
+                self.renaming = None;
+            } else if !resp.has_focus() {
+                resp.request_focus();
+            }
+        }
         // Clear sits beside the search box: in the wrapping chip row it was squeezed by the chips.
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -777,6 +818,19 @@ impl App {
                 );
             });
         });
+        if let Some((topic, label)) = label_change {
+            // View-only like pins: no worker restart, and the settings draft stays in sync.
+            for c in [&mut self.cfg, &mut self.draft.cfg] {
+                if label.is_empty() {
+                    c.topic_labels.remove(&topic);
+                } else {
+                    c.topic_labels.insert(topic.clone(), label.clone());
+                }
+            }
+            if let Err(e) = self.cfg.save(&self.cfg_path) {
+                self.notice = Some(format!("{}: {e}", self.t.save_failed));
+            }
+        }
         if let Some(list) = pin_change {
             // View-only setting: save without restarting the subscriptions or resetting the draft.
             self.draft.cfg.pinned = Some(list.clone());
@@ -834,8 +888,19 @@ impl App {
             .show(ui, |ui| {
                 for entry in visible {
                     let mut del = false;
-                    fire =
-                        message_card(ui, entry, &self.previews, t, dark, &mut del).or(fire.take());
+                    fire = message_card(
+                        ui,
+                        entry,
+                        self.cfg
+                            .topic_labels
+                            .get(&entry.msg.topic)
+                            .map(String::as_str),
+                        &self.previews,
+                        t,
+                        dark,
+                        &mut del,
+                    )
+                    .or(fire.take());
                     if del {
                         delete = Some((entry.server.clone(), entry.msg.id.clone()));
                     }
@@ -1065,10 +1130,11 @@ impl App {
         for (i, s) in self.cfg.servers.iter().enumerate() {
             let host = s.display_name();
             for t in s.topics.iter().filter(|t| !t.is_empty()) {
+                let name = self.cfg.display_topic(t);
                 let label = if several {
-                    format!("{t} @ {host}")
+                    format!("{name} @ {host}")
                 } else {
-                    t.clone()
+                    name.to_string()
                 };
                 out.push((i, t.clone(), label));
             }
@@ -1306,6 +1372,7 @@ fn card(
 fn message_card(
     ui: &mut egui::Ui,
     entry: &Entry,
+    label: Option<&str>,
     previews: &HashMap<String, Preview>,
     t: &Strings,
     dark: bool,
@@ -1356,7 +1423,7 @@ fn message_card(
         }
         ui.horizontal_wrapped(|ui| {
             ui.label(
-                RichText::new(format!("#{}", msg.topic))
+                RichText::new(label.map_or_else(|| format!("#{}", msg.topic), str::to_string))
                     .size(theme::META_SIZE)
                     .color(muted),
             );

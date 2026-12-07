@@ -42,5 +42,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Optional server name (alias) shown in the publish dropdown, the status tooltip and the settings cards instead of the address.
 - The window remembers its size and position (and the popup its size), saved when it hides or quits; the borderless popup can be resized with a corner grip.
 - Advanced send: a toggle next to Send reveals title, priority, tags and a Markdown checkbox. Messages are now published through the JSON API.
+- Topic labels: right-click a topic chip, "Rename…", to give it a display label (may start with an emoji). Shown on chips, in the More menu, on cards and in the send dropdown; subscriptions and filters keep the real topic name.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

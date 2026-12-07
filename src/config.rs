@@ -2,6 +2,7 @@
 
 use crate::filter::NotifySettings;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -20,6 +21,9 @@ pub struct Config {
     /// Topics shown as chips, in order. None: all topics (until the first pin change).
     /// Topics are identified by name only, like the message filter does.
     pub pinned: Option<Vec<String>>,
+    /// Display label per topic name (may start with an emoji). Only changes what is shown:
+    /// subscribing and filtering use the real topic name.
+    pub topic_labels: BTreeMap<String, String>,
     /// Last size and position of the normal window.
     pub window: Option<WindowGeom>,
     /// Last size of the popup (its position follows the tray icon, so x and y stay empty).
@@ -86,6 +90,7 @@ impl Default for Config {
             autostart: false,
             app_name: "ntfy Desktop Native".into(),
             pinned: None,
+            topic_labels: BTreeMap::new(),
             window: None,
             popup_window: None,
         }
@@ -183,6 +188,11 @@ pub fn apply_pin_op(topics: &[&str], pinned: Option<&[String]>, op: PinOp) -> Ve
 }
 
 impl Config {
+    /// The label the user gave the topic, else the topic name.
+    pub fn display_topic<'a>(&'a self, topic: &'a str) -> &'a str {
+        self.topic_labels.get(topic).map_or(topic, String::as_str)
+    }
+
     /// Missing file means first start: defaults. A broken file is an error so it is not overwritten.
     pub fn load(path: &Path) -> Result<Self, String> {
         match std::fs::read_to_string(path) {
@@ -273,6 +283,18 @@ mod tests {
         .clamped();
         assert_eq!((g.width, g.height), MIN_WINDOW);
         assert_eq!((g.x, g.y), (Some(0.0), Some(5.0)));
+    }
+
+    #[test]
+    fn display_topic_uses_label_when_set() {
+        let mut cfg: Config = toml::from_str("popup = true\n").unwrap(); // old file: no labels
+        assert_eq!(cfg.display_topic("movies"), "movies");
+        cfg.topic_labels.insert("movies".into(), "🎬 Filme".into());
+        assert_eq!(cfg.display_topic("movies"), "🎬 Filme");
+        assert_eq!(cfg.display_topic("other"), "other");
+        let path = test_dir("labels").join("config.toml");
+        cfg.save(&path).unwrap();
+        assert_eq!(Config::load(&path).unwrap(), cfg);
     }
 
     #[test]

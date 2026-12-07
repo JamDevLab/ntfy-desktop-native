@@ -41,5 +41,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Optionaler Servername (Alias), der im Senden-Dropdown, im Status-Tooltip und in den Einstellungs-Karten statt der Adresse erscheint.
 - Das Fenster merkt sich Größe und Position (das Popup seine Größe), gespeichert beim Ausblenden oder Beenden; das rahmenlose Popup lässt sich über einen Eck-Griff in der Größe ändern.
 - Erweitertes Senden: ein Schalter neben "Senden" blendet Titel, Priorität, Tags und eine Markdown-Checkbox ein. Nachrichten werden jetzt über die JSON-API veröffentlicht.
+- Topic-Bezeichnungen: Rechtsklick auf einen Topic-Chip, "Umbenennen…", vergibt eine Anzeige-Bezeichnung (darf mit einem Emoji beginnen). Sie erscheint auf Chips, im Menü "Mehr", auf Karten und im Senden-Dropdown; Abos und Filter nutzen weiter den echten Topic-Namen.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
