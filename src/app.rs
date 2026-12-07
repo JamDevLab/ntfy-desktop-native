@@ -686,6 +686,8 @@ impl eframe::App for App {
                         Ok(()) => {
                             self.pub_text.clear();
                             self.pub_error = None;
+                            // Show "All" so the sent message is visible whatever topic was selected.
+                            self.topic_filter = None;
                         }
                         Err(e) => self.pub_error = Some(e),
                     }
@@ -1683,21 +1685,6 @@ impl App {
                         ui.checkbox(&mut d.cfg.update_check, t.update_check)
                             .on_hover_text(t.update_check_hint);
                     });
-                    // One line, never wrapped: the link is the app name (not the configurable one).
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.hyperlink_to(
-                            "ntfy-desktop-native",
-                            "https://github.com/JamDevLab/ntfy-desktop-native",
-                        );
-                        ui.label(
-                            RichText::new(format!(
-                                " {} · © 2026 JamDevLab · AGPL-3.0-or-later",
-                                env!("CARGO_PKG_VERSION")
-                            ))
-                            .color(theme::muted(dark)),
-                        );
-                    });
                     if restart {
                         self.restart(ui.ctx());
                     }
@@ -1902,6 +1889,22 @@ impl App {
 
     fn save_bar(&mut self, ui: &mut egui::Ui) {
         let t = self.t;
+        ui.add_space(theme::GAP / 2.0);
+        // One line, never wrapped: the link is the app name (not the configurable one).
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.hyperlink_to(
+                "ntfy-desktop-native",
+                "https://github.com/JamDevLab/ntfy-desktop-native",
+            );
+            ui.label(
+                RichText::new(format!(
+                    " {} · © 2026 JamDevLab · AGPL-3.0-or-later",
+                    env!("CARGO_PKG_VERSION")
+                ))
+                .color(theme::muted(ui.visuals().dark_mode)),
+            );
+        });
         ui.add_space(theme::GAP / 2.0);
         ui.horizontal(|ui| {
             if ui
