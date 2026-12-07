@@ -470,9 +470,10 @@ async fn download_attachment(
             let (secret, _) = load_secret(&s.url).await;
             req = with_auth(req, s.username.trim(), secret.as_deref());
         }
-        let mut resp = req
-            .send()
+        // Total limit only until the response starts; the body has per-chunk timeouts below.
+        let mut resp = tokio::time::timeout(Duration::from_secs(30), req.send())
             .await
+            .map_err(|_| "no response from server (timeout)".to_string())?
             .and_then(|r| r.error_for_status())
             .map_err(|e| e.to_string())?;
         let too_big = || "file too large (limit 100 MB)".to_string();
@@ -482,7 +483,8 @@ async fn download_attachment(
         {
             return Err(too_big());
         }
-        let path = download::unique_path(&dir, &download::sanitize_file_name(&name), |p| {
+        let safe = download::defuse_risky(&download::sanitize_file_name(&name));
+        let path = download::unique_path(&dir, &safe, |p| {
             p.exists() || download::part_path(p).exists()
         });
         let part = download::part_path(&path);
@@ -513,7 +515,16 @@ async fn download_attachment(
             Ok(()) => tokio::fs::rename(&part, &path)
                 .await
                 .map_err(|e| e.to_string())
-                .map(|()| path),
+                .map(|()| {
+                    // Mark of the Web; best effort, FAT/exFAT drives have no streams.
+                    #[cfg(windows)]
+                    {
+                        let mut ads = path.clone().into_os_string();
+                        ads.push(":Zone.Identifier");
+                        let _ = std::fs::write(ads, download::zone_identifier(&url));
+                    }
+                    path
+                }),
             Err(e) => {
                 let _ = tokio::fs::remove_file(&part).await; // partial file must not stay
                 Err(e)

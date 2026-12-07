@@ -49,6 +49,30 @@ pub fn sanitize_file_name(raw: &str) -> String {
     }
 }
 
+/// Extensions that run or install something when opened; the file gets ".download" appended so
+/// a double click opens nothing by accident (rename to use it).
+const RISKY: &[&str] = &[
+    "exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jse", "wsf", "lnk", "reg",
+    "hta", "cpl", "jar", "desktop", "sh", "appimage",
+];
+
+/// `name`, or `name.download` if its extension is in `RISKY`.
+pub fn defuse_risky(name: &str) -> String {
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+    if ext.is_some_and(|e| RISKY.contains(&e.as_str())) {
+        format!("{name}.download")
+    } else {
+        name.to_string()
+    }
+}
+
+/// Content of the `Zone.Identifier` stream Windows reads as "downloaded from the internet"
+/// (Mark of the Web: SmartScreen and Office protected view then check the file).
+pub fn zone_identifier(url: &str) -> String {
+    let url: String = url.chars().filter(|c| !c.is_control()).collect();
+    format!("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={url}\r\n")
+}
+
 /// `dir/name`, or `dir/stem (1).ext`, `(2)`, ... for the first one `taken` does not report.
 pub fn unique_path(dir: &Path, name: &str, taken: impl Fn(&Path) -> bool) -> PathBuf {
     let first = dir.join(name);
@@ -153,6 +177,25 @@ mod tests {
         assert_eq!(
             unique_path(dir, "x.tar.gz", taken(&["x.tar.gz"])),
             dir.join("x.tar (1).gz")
+        );
+    }
+
+    #[test]
+    fn risky_extensions_get_a_suffix() {
+        assert_eq!(defuse_risky("setup.EXE"), "setup.EXE.download");
+        assert_eq!(defuse_risky("run.sh"), "run.sh.download");
+        assert_eq!(defuse_risky("app.AppImage"), "app.AppImage.download");
+        assert_eq!(defuse_risky("a.tar.gz"), "a.tar.gz");
+        assert_eq!(defuse_risky("report.pdf"), "report.pdf");
+        assert_eq!(defuse_risky("exe"), "exe");
+        assert_eq!(defuse_risky("noext"), "noext");
+    }
+
+    #[test]
+    fn zone_identifier_marks_the_internet_zone() {
+        assert_eq!(
+            zone_identifier("https://x/f\r\nZoneId=0"),
+            "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://x/fZoneId=0\r\n"
         );
     }
 
