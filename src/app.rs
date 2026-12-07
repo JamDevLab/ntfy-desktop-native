@@ -1358,30 +1358,35 @@ impl App {
                         ui.selectable_value(&mut self.pub_target, i, label);
                     }
                 });
-            if self.pub_more {
-                // The text field is above; the topic select takes the room.
-                ui.add_space((ui.available_width() - theme::PUBLISH_BUTTON_WIDTH).max(0.0));
-            } else {
-                let edit = ui.add(
-                    input(&mut self.pub_text)
-                        .hint_text(t.message_hint)
-                        .desired_width(ui.available_width() - theme::PUBLISH_BUTTON_WIDTH),
-                );
-                if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    send = true;
-                    edit.request_focus();
+            // Right to left, so send and toggle sit at the right edge whether or not the text
+            // field fills the middle (it moves above the bar while the options are open).
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                send |= ui
+                    .add_enabled(
+                        !self.pub_sending,
+                        egui::Button::new(format!("{} {}", icon::PAPER_PLANE_RIGHT, t.send)),
+                    )
+                    .clicked();
+                let (glyph, hint) = if self.pub_more {
+                    (icon::CARET_DOWN, t.hide_options)
+                } else {
+                    (icon::SLIDERS_HORIZONTAL, t.more_options)
+                };
+                if icon_button(ui, glyph, hint).clicked() {
+                    self.pub_more = !self.pub_more;
                 }
-            }
-            let toggle = icon_button(ui, icon::SLIDERS_HORIZONTAL, t.more_options);
-            if toggle.clicked() {
-                self.pub_more = !self.pub_more;
-            }
-            send |= ui
-                .add_enabled(
-                    !self.pub_sending,
-                    egui::Button::new(format!("{} {}", icon::PAPER_PLANE_RIGHT, t.send)),
-                )
-                .clicked();
+                if !self.pub_more {
+                    let edit = ui.add(
+                        input(&mut self.pub_text)
+                            .hint_text(t.message_hint)
+                            .desired_width(f32::INFINITY),
+                    );
+                    if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        send = true;
+                        edit.request_focus();
+                    }
+                }
+            });
         });
         ui.add_space(theme::GAP / 2.0);
         if send && !self.pub_sending && !self.pub_text.trim().is_empty() {

@@ -53,8 +53,6 @@ pub const STRIPE_WIDTH: f32 = 4.0;
 /// Tallest the multiline message field grows (then it scrolls).
 pub const PUBLISH_TEXT_MAX_HEIGHT: f32 = 96.0;
 pub const PUBLISH_TOPIC_WIDTH: f32 = 112.0;
-/// Room left for the options toggle and the send button next to the message field.
-pub const PUBLISH_BUTTON_WIDTH: f32 = 128.0;
 /// Room for the priority combo and the Markdown checkbox in the advanced send rows.
 pub const PUBLISH_PRIORITY_WIDTH: f32 = 128.0;
 pub const PUBLISH_MARKDOWN_WIDTH: f32 = 100.0;
