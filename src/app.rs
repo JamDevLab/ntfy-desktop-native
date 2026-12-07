@@ -599,7 +599,6 @@ impl eframe::App for App {
             self.resize_grip(ui.ctx());
         }
         egui::Panel::top("top").show(ui, |ui| {
-            ui.add_space(theme::GAP);
             ui.horizontal(|ui| {
                 let label = if self.unread > 0 {
                     format!("{} ({})", t.messages, self.unread)
@@ -617,6 +616,10 @@ impl eframe::App for App {
                     RichText::new(t.settings).size(theme::TITLE_SIZE),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Same distance to the right edge as the dot has to the top edge.
+                    let screen = ui.ctx().content_rect();
+                    let top = ui.max_rect().center().y - theme::STATUS_DOT / 2.0 - screen.top();
+                    ui.add_space((top - (screen.right() - ui.max_rect().right())).max(0.0));
                     self.status_dot(ui);
                 });
             });
