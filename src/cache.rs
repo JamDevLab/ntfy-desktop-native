@@ -75,6 +75,13 @@ impl Cache {
     }
 }
 
+/// Removes the message with this id from `server`; true if it was there.
+pub fn remove(entries: &mut VecDeque<Entry>, server: &str, id: &str) -> bool {
+    let before = entries.len();
+    entries.retain(|e| !(e.server == server && e.msg.id == id));
+    entries.len() != before
+}
+
 /// Newest message id per server URL; entries are newest first.
 pub fn newest_ids(entries: &VecDeque<Entry>) -> HashMap<String, String> {
     let mut ids = HashMap::new();
@@ -148,6 +155,22 @@ mod tests {
         assert_eq!(again, loaded);
         c.rewrite(&VecDeque::new()).unwrap();
         assert!(Cache::open(p.clone()).1.is_empty());
+        std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn remove_drops_one_message_and_survives_a_rewrite() {
+        let p = path("cache_remove");
+        let (mut c, _) = Cache::open(p.clone());
+        let mut entries: VecDeque<Entry> =
+            [entry("a", "m2"), entry("b", "m2"), entry("a", "m1")].into();
+        c.rewrite(&entries).unwrap();
+        assert!(remove(&mut entries, "a", "m2")); // same id on another server stays
+        assert!(!remove(&mut entries, "a", "m2"));
+        c.rewrite(&entries).unwrap();
+        let (_, loaded) = Cache::open(p.clone());
+        assert_eq!(loaded, entries);
+        assert_eq!(loaded.len(), 2);
         std::fs::remove_file(p).unwrap();
     }
 

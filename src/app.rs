@@ -517,13 +517,25 @@ impl App {
             };
         }
         let mut fire = None;
+        let mut delete = None;
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
                 for entry in visible {
-                    fire = message_card(ui, entry, &self.previews, t, dark).or(fire.take());
+                    let mut del = false;
+                    fire =
+                        message_card(ui, entry, &self.previews, t, dark, &mut del).or(fire.take());
+                    if del {
+                        delete = Some((entry.server.clone(), entry.msg.id.clone()));
+                    }
                 }
             });
+        if let Some((server, id)) = delete {
+            // Unread is 0 while the user clicks in the focused list, so nothing to adjust.
+            if cache::remove(&mut self.messages, &server, &id) {
+                self.rewrite_cache();
+            }
+        }
         if let Some(cmd) = fire {
             match &cmd {
                 UiCommand::FetchImage { url, .. } => {
@@ -894,19 +906,23 @@ fn card(
     dark: bool,
     stripe: Option<egui::Color32>,
     add: impl FnOnce(&mut egui::Ui),
-) {
-    let frame = egui::Frame::new()
-        .fill(theme::card_fill(dark))
-        .corner_radius(theme::CARD_RADIUS)
-        .inner_margin(theme::CARD_PAD)
-        .stroke(theme::card_stroke(dark))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui);
-        });
+) -> egui::Response {
+    // The click sense is registered before the content, so buttons inside still win;
+    // it lets the caller attach a context menu to the whole card.
+    let frame = ui.scope_builder(egui::UiBuilder::new().sense(egui::Sense::click()), |ui| {
+        egui::Frame::new()
+            .fill(theme::card_fill(dark))
+            .corner_radius(theme::CARD_RADIUS)
+            .inner_margin(theme::CARD_PAD)
+            .stroke(theme::card_stroke(dark))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                add(ui);
+            })
+    });
     if let Some(color) = stripe {
         // Inset by the corner radius so the bar sits on the straight part of the edge.
-        let r = frame.response.rect;
+        let r = frame.inner.response.rect;
         let inset = f32::from(theme::CARD_RADIUS);
         let bar = egui::Rect::from_min_max(
             egui::pos2(r.left(), r.top() + inset),
@@ -916,6 +932,7 @@ fn card(
             .rect_filled(bar, theme::STRIPE_WIDTH / 2.0, color);
     }
     ui.add_space(theme::CARD_GAP);
+    frame.response
 }
 
 /// Returns what the worker should do if the user clicked an `http` action or "show image".
@@ -925,13 +942,14 @@ fn message_card(
     previews: &HashMap<String, Preview>,
     t: &Strings,
     dark: bool,
+    delete: &mut bool,
 ) -> Option<UiCommand> {
     let msg = &entry.msg;
     let mut fire = None;
     let (emojis, plain_tags) = split_tags(&msg.tags);
     let muted = theme::muted(dark);
     let stripe = theme::priority_color(msg.priority);
-    card(ui, dark, stripe, |ui| {
+    let response = card(ui, dark, stripe, |ui| {
         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
         ui.horizontal(|ui| {
             let title = msg.title.as_deref().unwrap_or(&msg.topic);
@@ -1037,6 +1055,12 @@ fn message_card(
                     }
                 }
             });
+        }
+    });
+    response.context_menu(|ui| {
+        if ui.button(t.delete).clicked() {
+            *delete = true;
+            ui.close();
         }
     });
     fire
