@@ -119,6 +119,66 @@ pub fn is_http_url(url: &str) -> bool {
     lower.starts_with("https://") || lower.starts_with("http://")
 }
 
+/// Whether the URL points at this machine or a private network, where a request could trigger
+/// something (router, NAS, smart home). Such targets need an explicit confirmation.
+// shortcut: a public DNS name that resolves to a private address is not caught; resolve and
+// check the address before connecting if that matters.
+pub fn is_local_target(url: &str) -> bool {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+    fn v4(a: Ipv4Addr) -> bool {
+        let o = a.octets();
+        a.is_loopback()
+            || a.is_private()
+            || a.is_link_local()
+            || a.is_broadcast()
+            || o[0] == 0 // 0.0.0.0/8
+            || (o[0] == 100 && (64..128).contains(&o[1])) // CGNAT 100.64.0.0/10
+    }
+    fn v6(a: Ipv6Addr) -> bool {
+        let s = a.segments()[0];
+        a.is_loopback()
+            || a.is_unspecified()
+            || (s & 0xfe00) == 0xfc00 // unique local fc00::/7
+            || (s & 0xffc0) == 0xfe80 // link-local fe80::/10
+            || a.to_ipv4_mapped().is_some_and(v4)
+    }
+    // The url crate also normalizes odd IPv4 spellings (2130706433, 0x7f.1) to dotted form.
+    let Ok(u) = reqwest::Url::parse(url.trim()) else {
+        return true; // cannot tell: ask
+    };
+    let Some(host) = u.host_str() else {
+        return true;
+    };
+    match host.trim_matches(['[', ']']).parse::<IpAddr>() {
+        Ok(IpAddr::V4(a)) => v4(a),
+        Ok(IpAddr::V6(a)) => v6(a),
+        Err(_) => {
+            let d = host.trim_end_matches('.').to_ascii_lowercase();
+            !d.contains('.')
+                || ["local", "lan", "home.arpa", "localhost"]
+                    .iter()
+                    .any(|s| d == *s || d.ends_with(&format!(".{s}")))
+        }
+    }
+}
+
+impl Action {
+    /// An `http` button aimed at a local or private target: show method and URL first.
+    pub fn needs_confirm(&self) -> bool {
+        self.action == "http" && is_local_target(self.url.as_deref().unwrap_or(""))
+    }
+
+    /// Method and URL as the user must see them before the request goes out.
+    pub fn request_line(&self) -> String {
+        let m = self
+            .method
+            .as_deref()
+            .unwrap_or("POST")
+            .to_ascii_uppercase();
+        format!("{m} {}", self.url.as_deref().unwrap_or("").trim())
+    }
+}
+
 /// Longer lines are dropped; real ntfy messages are at most a few KB (attachments are links).
 const MAX_LINE: usize = 1024 * 1024;
 
@@ -328,6 +388,60 @@ mod tests {
         assert!(!is_safe_link("file:///C:/Windows/System32/calc.exe"));
         assert!(!is_safe_link("C:\\evil.exe"));
         assert!(!is_safe_link("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn local_targets_are_recognized() {
+        for u in [
+            "http://localhost/x",
+            "http://LOCALHOST./x",
+            "http://127.0.0.1:8123/api",
+            "http://127.1/",
+            "http://2130706433/",
+            "http://10.0.0.5/",
+            "http://172.16.0.1/",
+            "http://172.31.255.255/",
+            "http://192.168.1.1/",
+            "http://169.254.169.254/",
+            "http://100.64.0.1/",
+            "http://100.127.255.255/",
+            "http://0.0.0.0/",
+            "http://[::1]/",
+            "http://[fd12:3456::1]/",
+            "http://[fe80::1]/",
+            "http://[::ffff:192.168.0.1]/",
+            "http://nas/",
+            "http://printer.local/",
+            "http://box.lan/",
+            "http://hub.home.arpa/",
+            "http://user:pw@router/",
+            "not a url",
+        ] {
+            assert!(is_local_target(u), "{u}");
+        }
+        for u in [
+            "https://ntfy.sh/x",
+            "http://8.8.8.8/",
+            "http://172.32.0.1/",
+            "http://100.128.0.1/",
+            "http://[2001:db8::1]/",
+            "https://example.com:8443/hook",
+            "https://localhost.example.com/",
+            "https://notlocal.com/",
+        ] {
+            assert!(!is_local_target(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn only_local_http_actions_need_a_confirmation() {
+        let line = r#"{"id":"x","time":1,"event":"message","topic":"t","actions":[{"action":"http","label":"A","url":"http://192.168.1.2/off","method":"put"},{"action":"http","label":"B","url":"https://example.com/x"},{"action":"view","label":"C","url":"http://192.168.1.2/"}]}
+"#;
+        let m = &LineBuffer::default().push(line.as_bytes())[0];
+        let c: Vec<bool> = m.actions.iter().map(Action::needs_confirm).collect();
+        assert_eq!(c, [true, false, false]);
+        assert_eq!(m.actions[0].request_line(), "PUT http://192.168.1.2/off");
+        assert_eq!(m.actions[1].request_line(), "POST https://example.com/x");
     }
 
     #[test]

@@ -37,6 +37,9 @@ pub enum WorkerEvent {
     ShowWindow,
     /// A toast `copy` button was clicked: put this text on the clipboard (only the UI has one).
     Copy(String),
+    /// A toast `http` button aimed at a local or private target was clicked: the UI must show
+    /// method and URL and ask before the worker sends anything.
+    ConfirmAction(Action),
     /// Result of a `UiCommand::Publish`.
     Published(Result<(), String>),
     /// Result of a `UiCommand::Http`, with the button label.
@@ -721,7 +724,9 @@ fn on_button(action: Option<&Action>, ui: &Ui) {
     let Some(a) = action.filter(|a| a.is_usable()) else {
         return;
     };
-    if a.action == "http" {
+    if a.action == "http" && a.needs_confirm() {
+        ui.send(WorkerEvent::ConfirmAction(a.clone()));
+    } else if a.action == "http" {
         let _ = ui.cmd.send(UiCommand::Http(a.clone())); // worker gone only on shutdown
     } else if a.action == "copy" {
         ui.send(WorkerEvent::Copy(a.value.clone().unwrap_or_default()));

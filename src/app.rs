@@ -104,6 +104,8 @@ pub struct App {
     previews: HashMap<String, Preview>,
     /// Last result of an `http` action button: label, error if it failed.
     action_result: Option<(String, Option<String>)>,
+    /// `http` button aimed at a local or private target, waiting for the user's confirmation.
+    pending_action: Option<ntfy_desktop_native::ntfy::Action>,
     /// Publish bar: index into `publish_targets()`, message text, pending flag, last error.
     pub_target: usize,
     pub_text: String,
@@ -247,6 +249,7 @@ impl App {
             search: String::new(),
             previews: HashMap::new(),
             action_result: None,
+            pending_action: None,
             pub_target: 0,
             pub_text: String::new(),
             pub_sending: false,
@@ -647,6 +650,11 @@ impl eframe::App for App {
                 }
                 WorkerEvent::ShowWindow => self.show_window(ctx, None),
                 WorkerEvent::Copy(text) => ctx.copy_text(text),
+                WorkerEvent::ConfirmAction(a) => {
+                    self.pending_action = Some(a);
+                    self.tab = Tab::Messages;
+                    self.show_window(ctx, None);
+                }
                 WorkerEvent::ActionDone { label, result } => {
                     self.action_result = Some((label, result.err()));
                 }
@@ -1073,6 +1081,29 @@ impl App {
                 });
             });
         }
+        let mut answer = None;
+        if let Some(a) = &self.pending_action {
+            card(ui, dark, Some((theme::WARN, 0.12)), |ui| {
+                ui.label(RichText::new(t.confirm_local_request).strong());
+                ui.label(&a.label);
+                ui.label(RichText::new(a.request_line()).monospace());
+                ui.horizontal(|ui| {
+                    if ui.button(t.send).clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button(t.cancel).clicked() {
+                        answer = Some(false);
+                    }
+                });
+            });
+        }
+        if let Some(yes) = answer
+            && let Some(a) = self.pending_action.take()
+            && yes
+        {
+            self.action_result = None;
+            let _ = self.worker.send(UiCommand::Http(a));
+        }
         let mut close_download = false;
         if let Some(d) = &self.download {
             card(ui, dark, None, |ui| {
@@ -1219,6 +1250,10 @@ impl App {
         }
         if let Some(cmd) = fire {
             match &cmd {
+                UiCommand::Http(a) if a.needs_confirm() => {
+                    self.pending_action = Some(a.clone());
+                    return; // nothing is sent before the user confirms
+                }
                 UiCommand::FetchImage { url, .. } => {
                     self.previews.insert(url.clone(), Preview::Loading);
                 }
@@ -2406,7 +2441,12 @@ fn message_card(
                         "copy" => a.value.as_deref().unwrap_or(""),
                         _ => a.url.as_deref().unwrap_or("").trim(),
                     };
-                    if ui.button(&a.label).on_hover_text(target).clicked() {
+                    let hover = if a.action == "http" {
+                        a.request_line()
+                    } else {
+                        target.to_string()
+                    };
+                    if ui.button(&a.label).on_hover_text(hover).clicked() {
                         match a.action.as_str() {
                             "view" => ui.ctx().open_url(egui::OpenUrl::new_tab(target)),
                             "copy" => ui.ctx().copy_text(target.to_string()),
