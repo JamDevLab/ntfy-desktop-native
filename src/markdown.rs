@@ -190,6 +190,13 @@ fn inline(s: &str) -> Vec<Span> {
     out
 }
 
+/// Escapes `& < >` so Linux notification servers that read body markup show the text as is.
+pub fn escape_markup(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,5 +315,13 @@ mod tests {
         let s = spans("2 * 3 * 4 und **offen äö `x");
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].text, "2 * 3 * 4 und **offen äö `x");
+    }
+
+    #[test]
+    fn markup_is_escaped() {
+        assert_eq!(
+            escape_markup("<a href=\"x\">a & b</a>"),
+            "&lt;a href=\"x\"&gt;a &amp; b&lt;/a&gt;"
+        );
     }
 }

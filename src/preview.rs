@@ -27,19 +27,41 @@ impl Attachment {
     }
 }
 
-/// `scheme://host:port` of a URL, without the user info, lowercase. The scheme counts, so a
-/// login for an https server never goes out over plain http.
-fn authority(url: &str) -> Option<String> {
-    let (scheme, rest) = url.trim().split_once("://")?;
-    let auth = rest.split(['/', '?', '#']).next()?;
-    // `https://ntfy.sh@evil.example/` really goes to evil.example.
-    let host = auth.rsplit('@').next()?;
-    (!host.is_empty()).then(|| format!("{scheme}://{host}").to_ascii_lowercase())
+/// Parsed URL, refusing strings that parsers disagree on (backslashes, whitespace, controls):
+/// `https://evil\@ntfy.sh/` goes to evil for reqwest but looks like ntfy.sh to naive splitting.
+fn parse(url: &str) -> Option<reqwest::Url> {
+    if url
+        .chars()
+        .any(|c| c == '\\' || c.is_whitespace() || c.is_control())
+    {
+        return None;
+    }
+    reqwest::Url::parse(url).ok()
 }
 
-/// True if both URLs point to the same host and port: only then the server login may be sent.
+/// True if both URLs have the same scheme, host and port. The scheme counts, so a login for an
+/// https server never goes out over plain http.
 pub fn same_host(a: &str, b: &str) -> bool {
-    matches!((authority(a), authority(b)), (Some(x), Some(y)) if x == y)
+    match (parse(a.trim()), parse(b.trim())) {
+        (Some(x), Some(y)) => {
+            x.scheme() == y.scheme()
+                && x.host_str().is_some()
+                && x.host_str() == y.host_str()
+                && x.port_or_known_default() == y.port_or_known_default()
+        }
+        _ => false,
+    }
+}
+
+/// True if the server login may be sent with a request to `url`: same origin as the server and an
+/// attachment path (`<server path>/file/...`), so a message cannot make the client call other
+/// endpoints of the user's own server (e.g. publish via GET) as the user.
+pub fn login_allowed(server: &str, url: &str) -> bool {
+    let (Some(s), Some(u)) = (parse(server.trim()), parse(url.trim())) else {
+        return false;
+    };
+    let prefix = format!("{}/file/", s.path().trim_end_matches('/'));
+    same_host(server, url) && u.path().starts_with(&prefix)
 }
 
 /// RGBA pixels of a PNG or JPEG, shrunk to at most 800x800: (width, height, pixels).
@@ -117,6 +139,15 @@ mod tests {
             "https://ntfy.example.com.evil.test/x"
         ));
         assert!(!same_host("https://ntfy.example.com", "not a url"));
+        // Backslash: reqwest connects to evil.test, so this must never count as the same host.
+        assert!(!same_host(
+            "https://ntfy.example.com",
+            "https://evil.test\\@ntfy.example.com/x.png"
+        ));
+        assert!(same_host(
+            "https://ntfy.example.com",
+            "https://NTFY.example.com:443/f"
+        ));
         assert!(!same_host(
             "https://ntfy.example.com",
             "http://ntfy.example.com/x.png"
@@ -144,5 +175,22 @@ mod tests {
         assert!(ext("https://image.tmdb.org/t/p/w600/poster.JPG?x=1").is_previewable());
         assert!(!ext("https://example.com/file.zip").is_previewable());
         assert!(!ext("https://example.com/").is_previewable());
+    }
+
+    #[test]
+    fn login_only_for_attachment_paths() {
+        let srv = "https://ntfy.example.com";
+        assert!(login_allowed(srv, "https://ntfy.example.com/file/abc.png"));
+        assert!(!login_allowed(
+            srv,
+            "https://ntfy.example.com/topic/send?message=x"
+        ));
+        assert!(!login_allowed(
+            srv,
+            "https://other.example.com/file/abc.png"
+        ));
+        let sub = "https://example.com/ntfy/";
+        assert!(login_allowed(sub, "https://example.com/ntfy/file/a.jpg"));
+        assert!(!login_allowed(sub, "https://example.com/file/a.jpg"));
     }
 }

@@ -411,7 +411,7 @@ async fn fetch_image(server: Option<Server>, url: String, client: reqwest::Clien
             return Err("not an http(s) link".to_string());
         }
         let mut req = client.get(&url).timeout(Duration::from_secs(30));
-        if let Some(s) = server.filter(|s| preview::same_host(&s.url, &url)) {
+        if let Some(s) = server.filter(|s| preview::login_allowed(&s.url, &url)) {
             let (secret, _) = load_secret(&s.url).await;
             req = with_auth(req, s.username.trim(), secret.as_deref());
         }
@@ -463,7 +463,7 @@ async fn download_attachment(
             .await
             .map_err(|e| e.to_string())?;
         let mut req = client.get(&url);
-        if let Some(s) = server.filter(|s| preview::same_host(&s.url, &url)) {
+        if let Some(s) = server.filter(|s| preview::login_allowed(&s.url, &url)) {
             let (secret, _) = load_secret(&s.url).await;
             req = with_auth(req, s.username.trim(), secret.as_deref());
         }
@@ -654,8 +654,9 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
             _ => notify_rust::Urgency::Normal,
         };
         let mut n = notify_rust::Notification::new();
+        // Some servers (KDE) render body markup: a message must not inject links or images.
         n.summary(&summary)
-            .body(&body)
+            .body(&ntfy_desktop_native::markdown::escape_markup(&body))
             .appname(&app_name)
             .urgency(urgency)
             // Needed to report body clicks.
