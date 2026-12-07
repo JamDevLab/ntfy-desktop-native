@@ -36,6 +36,13 @@ enum Preview {
     Failed(String),
 }
 
+/// Progress of the last attachment download, shown above the list.
+enum Download {
+    Running(String),
+    Done(PathBuf),
+    Failed(String, String),
+}
+
 #[derive(PartialEq, Clone, Copy)]
 enum SettingsTab {
     Server,
@@ -121,6 +128,7 @@ pub struct App {
     /// Clear in progress: start time and the topic being cleared (None = all). The cards slide
     /// out and fade, their height collapses, then the messages go.
     clearing: Option<(f64, Option<String>)>,
+    download: Option<Download>,
     /// Newer release the worker found: version, release page. Shown until dismissed.
     update: Option<(String, String)>,
     /// Messages that arrived while the messages tab was not visible.
@@ -188,12 +196,29 @@ impl App {
                 opts: PublishOpts::default(),
             });
         }
+        // Dev only: NTFY_DEBUG_DOWNLOAD=url|name downloads that attachment from the first server at start.
+        #[cfg(debug_assertions)]
+        if let Ok(v) = std::env::var("NTFY_DEBUG_DOWNLOAD")
+            && let Some((url, name)) = v.split_once('|')
+        {
+            let _ = p.worker.send(UiCommand::Download {
+                server: p
+                    .cfg
+                    .servers
+                    .first()
+                    .map(|s| s.url.clone())
+                    .unwrap_or_default(),
+                url: url.into(),
+                name: name.into(),
+            });
+        }
         Self {
             t: i18n::strings(&p.cfg.language),
             draft: Draft::from(&p.cfg),
             status: vec![(false, None); p.cfg.servers.len()],
             fresh: HashMap::new(),
             clearing: None,
+            download: None,
             // Dev only: NTFY_DEBUG_UPDATE=9.9.9 shows the update notice.
             update: cfg!(debug_assertions)
                 .then(|| std::env::var("NTFY_DEBUG_UPDATE").ok())
@@ -638,6 +663,12 @@ impl eframe::App for App {
                         };
                     }
                 }
+                WorkerEvent::Downloaded { name, result } => {
+                    self.download = Some(match result {
+                        Ok(path) => Download::Done(path),
+                        Err(e) => Download::Failed(name, e),
+                    });
+                }
                 WorkerEvent::UpdateAvailable { version, url } => {
                     self.update = Some((version, url));
                 }
@@ -1042,6 +1073,48 @@ impl App {
                 });
             });
         }
+        let mut close_download = false;
+        if let Some(d) = &self.download {
+            card(ui, dark, None, |ui| {
+                match d {
+                    Download::Running(name) => {
+                        ui.label(t.downloading.replace("{}", name));
+                    }
+                    Download::Done(path) => {
+                        // The saved name, which may differ from the announced one.
+                        let saved = path
+                            .file_name()
+                            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                        ui.label(
+                            RichText::new(t.downloaded.replace("{}", &saved)).color(theme::OK),
+                        );
+                    }
+                    Download::Failed(name, e) => {
+                        ui.label(
+                            RichText::new(format!("{name}: {} ({e})", t.download_failed))
+                                .color(theme::BAD),
+                        );
+                    }
+                }
+                if !matches!(d, Download::Running(_)) {
+                    ui.horizontal(|ui| {
+                        if let Download::Done(path) = d
+                            && ui.button(t.open_folder).clicked()
+                            && let Some(dir) = path.parent()
+                            && let Err(e) = open::that_detached(dir)
+                        {
+                            eprintln!("cannot open {}: {e}", dir.display());
+                        }
+                        if ui.button(t.update_dismiss).clicked() {
+                            close_download = true;
+                        }
+                    });
+                }
+            });
+        }
+        if close_download {
+            self.download = None;
+        }
         if let Some(v) = dismissed {
             // View-only like pins: save without restarting the subscriptions.
             self.draft.cfg.dismissed_update = v.clone();
@@ -1148,6 +1221,9 @@ impl App {
             match &cmd {
                 UiCommand::FetchImage { url, .. } => {
                     self.previews.insert(url.clone(), Preview::Loading);
+                }
+                UiCommand::Download { name, .. } => {
+                    self.download = Some(Download::Running(name.clone()));
                 }
                 _ => self.action_result = None,
             }
@@ -2246,6 +2322,13 @@ fn message_card(
                     ui.hyperlink_to(label, &a.url).on_hover_text(&a.url);
                 } else {
                     ui.label(label);
+                }
+                if is_http_url(&a.url) && icon_button(ui, icon::DOWNLOAD, t.download).clicked() {
+                    fire = Some(UiCommand::Download {
+                        server: entry.server.clone(),
+                        url: a.url.clone(),
+                        name: a.name.clone(),
+                    });
                 }
                 if a.is_previewable() && is_http_url(&a.url) {
                     match previews.get(&a.url) {

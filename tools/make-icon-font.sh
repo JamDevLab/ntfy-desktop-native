@@ -26,6 +26,7 @@ ICONS=(
   arrow-left           # back
   delete-outline       # delete
   play-outline         # sound preview
+  download-outline     # download attachment
 )
 
 pkg=.tools/mdi/package

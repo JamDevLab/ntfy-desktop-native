@@ -2,6 +2,7 @@
 
 use eframe::egui;
 use ntfy_desktop_native::config::{Config, Server};
+use ntfy_desktop_native::download;
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::filter::{NotifySettings, should_notify};
 use ntfy_desktop_native::ntfy::{
@@ -43,6 +44,11 @@ pub enum WorkerEvent {
         label: String,
         result: Result<(), String>,
     },
+    /// Result of a `UiCommand::Download`: the attachment name and the file it was saved to.
+    Downloaded {
+        name: String,
+        result: Result<std::path::PathBuf, String>,
+    },
     /// A newer release exists (version without `v`, release page on github.com).
     UpdateAvailable { version: String, url: String },
     /// Result of a `UiCommand::FetchImage`: width, height and RGBA pixels.
@@ -67,6 +73,12 @@ pub enum UiCommand {
     Http(Action),
     /// Download and decode an image attachment; `server` is the base URL it came from.
     FetchImage { server: String, url: String },
+    /// Save an attachment to the Downloads folder; `server` is the base URL it came from.
+    Download {
+        server: String,
+        url: String,
+        name: String,
+    },
     /// Show a test toast of this priority with this sound (settings preview).
     TestSound { priority: u8, sound: String },
 }
@@ -208,6 +220,16 @@ async fn run(
                 Some(UiCommand::FetchImage { server, url }) => {
                     let server = cfg.servers.iter().find(|s| s.url.trim() == server).cloned();
                     tokio::spawn(fetch_image(server, url, client.clone(), ui.clone()));
+                }
+                Some(UiCommand::Download { server, url, name }) => {
+                    let server = cfg.servers.iter().find(|s| s.url.trim() == server).cloned();
+                    tokio::spawn(download_attachment(
+                        server,
+                        url,
+                        name,
+                        client.clone(),
+                        ui.clone(),
+                    ));
                 }
                 Some(UiCommand::TestSound { priority, sound }) => {
                     show_toast(&test_message(priority), ui.clone(), &sound);
@@ -416,6 +438,87 @@ async fn fetch_image(server: Option<Server>, url: String, client: reqwest::Clien
     }
     .await;
     ui.send(WorkerEvent::Image { url, result });
+}
+
+/// Saves an attachment into the Downloads folder, only after an explicit click. The login goes
+/// along only to the server the attachment came from, like for previews. The file is written to
+/// `<name>.part` and renamed when complete; it is refused or cut off above `download::MAX_BYTES`.
+async fn download_attachment(
+    server: Option<Server>,
+    url: String,
+    name: String,
+    client: reqwest::Client,
+    ui: Ui,
+) {
+    let result = async {
+        if !is_http_url(&url) {
+            return Err("not an http(s) link".to_string());
+        }
+        let dirs = directories::UserDirs::new().ok_or("no home folder")?;
+        let dir = dirs
+            .download_dir()
+            .unwrap_or_else(|| dirs.home_dir())
+            .to_path_buf();
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut req = client.get(&url);
+        if let Some(s) = server.filter(|s| preview::same_host(&s.url, &url)) {
+            let (secret, _) = load_secret(&s.url).await;
+            req = with_auth(req, s.username.trim(), secret.as_deref());
+        }
+        let mut resp = req
+            .send()
+            .await
+            .and_then(|r| r.error_for_status())
+            .map_err(|e| e.to_string())?;
+        let too_big = || "file too large (limit 100 MB)".to_string();
+        if resp
+            .content_length()
+            .is_some_and(|n| n > download::MAX_BYTES)
+        {
+            return Err(too_big());
+        }
+        let path = download::unique_path(&dir, &download::sanitize_file_name(&name), |p| {
+            p.exists() || download::part_path(p).exists()
+        });
+        let part = download::part_path(&path);
+        let copy = async {
+            use tokio::io::AsyncWriteExt;
+            let mut file = tokio::fs::File::create_new(&part)
+                .await
+                .map_err(|e| e.to_string())?;
+            let mut size = 0u64;
+            // The announced size can lie, so the limit is enforced while reading. Each chunk
+            // has its own timeout; a total one would cut off big files on slow links.
+            while let Some(chunk) = tokio::time::timeout(READ_TIMEOUT, resp.chunk())
+                .await
+                .map_err(|_| "no data from server (timeout)".to_string())?
+                .map_err(|e| e.to_string())?
+            {
+                size += chunk.len() as u64;
+                if size > download::MAX_BYTES {
+                    return Err(too_big());
+                }
+                file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+            }
+            file.flush().await.map_err(|e| e.to_string())
+        }
+        .await;
+        match copy {
+            // shortcut: a file created between the name check and the rename is overwritten.
+            Ok(()) => tokio::fs::rename(&part, &path)
+                .await
+                .map_err(|e| e.to_string())
+                .map(|()| path),
+            Err(e) => {
+                let _ = tokio::fs::remove_file(&part).await; // partial file must not stay
+                Err(e)
+            }
+        }
+    }
+    .await;
+    ui.send(WorkerEvent::Downloaded { name, result });
 }
 
 /// Runs one connection until it fails; returns why and the HTTP status, if any.

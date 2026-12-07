@@ -17,3 +17,4 @@ pub const RESTORE: &str = "\u{F099B}";
 pub const ARROW_LEFT: &str = "\u{F004D}";
 pub const DELETE: &str = "\u{F09E7}";
 pub const PLAY: &str = "\u{F0F1B}";
+pub const DOWNLOAD: &str = "\u{F0B8F}";

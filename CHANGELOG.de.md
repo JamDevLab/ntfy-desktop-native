@@ -8,6 +8,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Neu
 
+- Download-Knopf neben einem Anhang: speichert ihn im Ordner Downloads (bis 100 MB, überschreibt nie, bereinigter Dateiname, Login nur für den Ursprungsserver) und bietet danach "Ordner öffnen" an.
 - Rechtsklick auf eine Nachricht: "Text kopieren" (Titel und Nachricht als reiner Text) und, wenn die Nachricht einen Klick-Link hat, "Link kopieren".
 - Update-Prüfung (Einstellungen → Allgemein, standardmäßig an): einmal am Tag fragt die App bei GitHub nach dem neuesten Release und zeigt in der Nachrichtenliste einen kleinen Hinweis mit Link und Ausblenden-Knopf. Kein Toast, es wird nichts heruntergeladen oder installiert.
 - Paket für Debian/Ubuntu (`.deb`, gebaut mit cargo-deb) mit Desktop-Eintrag und Icons; der Release-Workflow hängt es an.

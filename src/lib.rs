@@ -2,6 +2,7 @@
 
 pub mod cache;
 pub mod config;
+pub mod download;
 pub mod emoji;
 pub mod filter;
 pub mod markdown;

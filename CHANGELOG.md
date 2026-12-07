@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Download button next to an attachment: saves it to the Downloads folder (up to 100 MB, never overwrites, safe file name, login only for the originating server), then offers "Open folder".
 - Right-click on a message: "Copy text" (title and message as plain text) and, if the message has a click link, "Copy link".
 - Update check (Settings → General, on by default): once a day the app asks GitHub for the latest release and shows a small notice with a link and a dismiss button in the message list. No toast, nothing is downloaded or installed.
 - Debian/Ubuntu package (`.deb`, built with cargo-deb) with desktop entry and icons; the release workflow attaches it.
