@@ -109,6 +109,10 @@ pub struct App {
     status: Vec<(bool, Option<String>)>,
     /// Per settings card: expanded. UI-only, never saved; one entry per `draft.cfg.servers`.
     server_open: Vec<bool>,
+    /// Settings (not messages) was showing last frame, and since when (egui clock): the view
+    /// fades in after a switch.
+    shown_settings: bool,
+    view_since: f64,
     /// Arrival time (egui clock) of messages still fading in, by message id. A message that
     /// arrives while the window is hidden is older than the fade by the time it shows.
     fresh: HashMap<String, f64>,
@@ -181,6 +185,8 @@ impl App {
             draft: Draft::from(&p.cfg),
             status: vec![(false, None); p.cfg.servers.len()],
             fresh: HashMap::new(),
+            shown_settings: false,
+            view_since: f64::NEG_INFINITY,
             server_open: vec![p.cfg.servers.len() <= 1; p.cfg.servers.len()],
             // No topics yet: open settings first.
             tab: if debug_tab.is_some() || p.cfg.servers.iter().all(|s| s.topics.is_empty()) {
@@ -665,19 +671,33 @@ impl eframe::App for App {
         if let Some(corner) = grip {
             self.resize_grip(ui.ctx(), corner);
         }
+        let settings = self.tab == Tab::Settings;
+        let now = ui.input(|i| i.time);
+        if settings != self.shown_settings {
+            self.shown_settings = settings;
+            self.view_since = now;
+        }
+        let fade = ((now - self.view_since) as f32 / theme::ANIM_FADE).clamp(0.0, 1.0);
+        if fade < 1.0 {
+            ui.ctx().request_repaint();
+        }
         match self.tab {
             Tab::Settings => {
-                egui::Panel::bottom("save")
-                    .show(ui, |ui| Self::beside_grip(ui, grip, |ui| self.save_bar(ui)));
+                egui::Panel::bottom("save").show(ui, |ui| {
+                    ui.set_opacity(fade);
+                    Self::beside_grip(ui, grip, |ui| self.save_bar(ui))
+                });
             }
             Tab::Messages if !self.publish_targets().is_empty() => {
                 egui::Panel::bottom("publish").show(ui, |ui| {
+                    ui.set_opacity(fade);
                     Self::beside_grip(ui, grip, |ui| self.publish_bar(ui))
                 });
             }
             Tab::Messages => {}
         }
         egui::CentralPanel::default().show(ui, |ui| {
+            ui.set_opacity(fade);
             // shortcut: a top grip costs a strip of height in every view, fine as it is off by default.
             if matches!(grip, Some((true, _))) {
                 ui.add_space(theme::GRIP_SIZE / 2.0);

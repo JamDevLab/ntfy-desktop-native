@@ -33,6 +33,15 @@ All values live in `src/theme.rs`. This file names the tokens and gives the reas
 | Brand and state colors, text on accent | `ACCENT`, `OK`, `WARN`, `BAD`, `URGENT`, `HIGH`, `ON_ACCENT` |
 | Text and surface colors per theme | `muted()`, `card_fill()`, `card_stroke()`, `visuals()` |
 
+## Motion
+
+Motion explains a change, it never decorates. Durations are tokens: `ANIM_HOVER` (hover feedback on icon buttons and chips), `ANIM_PANEL` (send options, server cards: height grows with the content clipped, not squeezed), `ANIM_FADE` (new message cards, switch between messages and settings).
+
+- Subtle and short: 120 to 200 ms, no bounce, no movement beyond the height of the panel itself.
+- Never blocks input: a click during an animation acts at once, nothing waits for it to finish.
+- No loops. Use `animate_bool_with_time` or a start time compared with the clock; both request repaints only while running, so the idle app stays at 0 % CPU. Never call `request_repaint` unconditionally.
+- Only live changes animate: a message fades in only if it arrives while the window is shown, not when history loads or after standby.
+
 ## Checking a change
 
-Take screenshots of the messages list and every settings tab in light and dark (see `CLAUDE.md`), confirm the settings tabs do not scroll, and check the gear's red badge with an unreachable second server.
+Take screenshots of the messages list and every settings tab in light and dark (see `CLAUDE.md`), check that the send bar row stays put when the options open, confirm the settings tabs do not scroll, and check the gear's red badge with an unreachable second server.
