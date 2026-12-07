@@ -33,6 +33,7 @@ First release, not published yet.
 - History size setting (Settings → Appearance): keep 50 to 1000 messages, default 100.
 - `--data-path <folder>` option for portable use: config, history and toast icon live in that folder; "Restart now" keeps it.
 - Unread count per topic: topic chips show a small number that clears when you view that topic (or "All") with the window focused.
+- Tray icon shows the state: grey while not connected, a red dot at the bottom right for a server problem, a red badge with the unread number (1 to 9, "+" above) at the top right; the tooltip lists the unread count and each server error.
 
 ### Security
 

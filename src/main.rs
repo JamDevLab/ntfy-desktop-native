@@ -49,7 +49,14 @@ fn main() -> eframe::Result {
 
     let mode = cfg.mode();
     let borderless = mode.borderless();
-    let (rgba, size) = tray::logo_rgba(tray::LOGO_64, false, false);
+    let (rgba, size) = tray::logo_rgba(
+        tray::LOGO_64,
+        &ntfy_desktop_native::trayicon::IconState {
+            grey: false,
+            problem: false,
+            unread: 0,
+        },
+    );
     let saved = if borderless {
         cfg.popup_window
     } else {

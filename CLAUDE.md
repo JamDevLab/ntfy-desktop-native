@@ -27,6 +27,7 @@ sh tools/make-icons.sh                       # assets/icon-*.png and icon.ico fr
   - `emoji.rs`, `markdown.rs`: ntfy tags to emojis; the small Markdown subset.
   - `config.rs`: TOML settings; `cache.rs`: message history (JSON Lines, trimmed to `history_limit`, default 100); `private.rs`: owner-only files (0600).
   - `popup.rs`: popup window position; `restart.rs`: relaunch arguments and the `--data-path <dir>` parsing; `sound.rs`: sound per priority; `update.rs`: version comparison.
+  - `catchup.rs`: backlog detection after a (re)connect (one summary toast); `unread.rs`: unread count per topic; `trayicon.rs`: tray icon pixels for a state and the tooltip text.
   - `download.rs`: attachment file names, `.download` suffix, Mark of the Web content; `preview.rs`: when an image may carry the login, decoding.
 - Binary (`src/main.rs` + modules), GUI and I/O:
   - `app.rs`: eframe app (message list, settings with the tabs Server, Notifications, Appearance, General); `App::logic` also runs while hidden.

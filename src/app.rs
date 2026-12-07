@@ -5,7 +5,7 @@ use crate::i18n::{self, Strings};
 use crate::icon;
 use crate::secret;
 use crate::theme;
-use crate::tray::{Status, Tray, TrayCmd};
+use crate::tray::{Tray, TrayCmd};
 use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
 use ntfy_desktop_native::cache::{self, Cache, Entry};
@@ -17,6 +17,7 @@ use ntfy_desktop_native::ntfy::{PublishOpts, is_http_url, is_safe_link};
 use ntfy_desktop_native::popup;
 use ntfy_desktop_native::restart;
 use ntfy_desktop_native::sound;
+use ntfy_desktop_native::trayicon::{self, IconState};
 use ntfy_desktop_native::unread::Unread;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -532,13 +533,7 @@ impl App {
             .zip(&self.status)
             .filter(|(s, _)| s.stream_url(None).is_some())
             .collect();
-        let failed: Vec<String> = active
-            .iter()
-            .filter_map(|(s, (ok, err))| match (ok, err) {
-                (false, Some(e)) => Some(format!("{}: {e}", s.display_name())),
-                _ => None,
-            })
-            .collect();
+        let failed = self.failed_servers();
         if active.is_empty() {
             (false, t.idle.to_string())
         } else if !failed.is_empty() {
@@ -555,6 +550,20 @@ impl App {
         }
     }
 
+    /// "server: error" for every server that is down with an error.
+    fn failed_servers(&self) -> Vec<String> {
+        self.cfg
+            .servers
+            .iter()
+            .zip(&self.status)
+            .filter(|(s, _)| s.stream_url(None).is_some())
+            .filter_map(|(s, (ok, err))| match (ok, err) {
+                (false, Some(e)) => Some(format!("{}: {e}", s.display_name())),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Restarts all subscriptions with the current settings, without saving or touching the draft.
     fn reconnect(&mut self) {
         self.status = vec![(false, None); self.cfg.servers.len()];
@@ -564,7 +573,8 @@ impl App {
         )); // worker gone only on shutdown
     }
 
-    fn overall_status(&self) -> Status {
+    /// Icon state and tooltip for the tray, from the connection status and the unread count.
+    fn tray_state(&self) -> (IconState, String) {
         let active: Vec<_> = self
             .cfg
             .servers
@@ -572,13 +582,19 @@ impl App {
             .zip(&self.status)
             .filter(|(s, _)| s.stream_url(None).is_some())
             .collect();
-        if active.is_empty() {
-            Status::Idle
-        } else if active.iter().all(|(_, (ok, _))| *ok) {
-            Status::Connected
-        } else {
-            Status::Offline
-        }
+        let problems = self.failed_servers();
+        let unread = self.unread.total();
+        let state = IconState {
+            grey: active.is_empty() || !active.iter().all(|(_, (ok, _))| *ok),
+            problem: !problems.is_empty(),
+            unread,
+        };
+        let unread_line =
+            (unread > 0).then(|| self.t.unread_tip.replace("{n}", &unread.to_string()));
+        (
+            state,
+            trayicon::tooltip(&self.app_name, unread_line.as_deref(), &problems),
+        )
     }
 }
 
@@ -712,8 +728,8 @@ impl eframe::App for App {
             self.hidden_at = Some(Instant::now());
         }
         self.was_focused = focused;
-        self.tray
-            .set_state(self.overall_status(), self.unread.total(), &self.app_name);
+        let (icon, tooltip) = self.tray_state();
+        self.tray.set_state(icon, tooltip);
 
         // Close button hides to tray; only the tray menu quits.
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting {

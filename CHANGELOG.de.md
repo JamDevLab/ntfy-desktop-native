@@ -33,6 +33,7 @@ Erstes Release, noch nicht veröffentlicht.
 - Einstellung für die Verlaufsgröße (Einstellungen → Darstellung): 50 bis 1000 Nachrichten, Standard 100.
 - Option `--data-path <Ordner>` für portable Nutzung: Konfiguration, Verlauf und Toast-Symbol liegen in diesem Ordner; „Jetzt neu starten“ behält sie.
 - Ungelesen-Zähler pro Topic: Topic-Chips zeigen eine kleine Zahl, die verschwindet, sobald du das Topic (oder „Alle“) bei fokussiertem Fenster ansiehst.
+- Tray-Symbol zeigt den Zustand: grau ohne Verbindung, roter Punkt unten rechts bei einem Serverproblem, rotes Abzeichen mit der Zahl ungelesener Nachrichten (1 bis 9, darüber „+“) oben rechts; der Tooltip nennt die Anzahl und jeden Serverfehler.
 
 ### Sicherheit
 

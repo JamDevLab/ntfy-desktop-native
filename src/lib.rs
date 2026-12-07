@@ -13,5 +13,6 @@ pub mod preview;
 pub mod private;
 pub mod restart;
 pub mod sound;
+pub mod trayicon;
 pub mod unread;
 pub mod update;

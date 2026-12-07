@@ -4,6 +4,7 @@
 use crate::i18n::Strings;
 use eframe::egui;
 use ntfy_desktop_native::popup;
+use ntfy_desktop_native::trayicon::{self, IconState};
 use std::sync::{Arc, mpsc};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -21,20 +22,19 @@ pub enum TrayCmd {
     Quit,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Status {
-    Connected,
-    Offline,
-    Idle,
-}
+/// Before the first state arrives: no connection yet.
+const IDLE: IconState = IconState {
+    grey: true,
+    problem: false,
+    unread: 0,
+};
 
 pub struct Tray {
     icon: TrayIcon,
     dnd: CheckMenuItem,
-    shown: (Status, usize),
+    /// What the icon and tooltip show now, so they are only touched when it changes.
+    shown: (IconState, String),
 }
-
-const RED: [u8; 3] = [0xd1, 0x3b, 0x3b];
 
 /// Logo PNGs rendered from docs/icon.svg by tools/make-icons.sh.
 pub const LOGO_32: &[u8] = include_bytes!("../assets/icon-32.png");
@@ -58,36 +58,14 @@ pub fn decode_png(bytes: &[u8]) -> (Vec<u8>, u32, u32) {
     (px, info.width, info.height)
 }
 
-/// The logo; grey when `offline`, with a red badge in the top right corner when `dot` (unread).
-pub fn logo_rgba(png: &[u8], offline: bool, dot: bool) -> (Vec<u8>, u32) {
-    let (mut px, size, _) = decode_png(png);
-    if offline {
-        for p in px.as_chunks_mut::<4>().0 {
-            let l = ((p[0] as u32 * 3 + p[1] as u32 * 6 + p[2] as u32) / 10) as u8;
-            p[..3].fill(l);
-        }
-    }
-    if dot {
-        let s = size as f32;
-        let (dot_r, dot_c) = (s * 0.22, s * 0.78);
-        for (i, p) in px.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let (fx, fy) = (
-                (i as u32 % size) as f32 + 0.5,
-                (i as u32 / size) as f32 + 0.5,
-            );
-            let d = ((fx - dot_c).powi(2) + (fy - (s - dot_c)).powi(2)).sqrt();
-            let a = (dot_r - d + 1.0).clamp(0.0, 1.0); // 1px anti-aliased edge
-            for k in 0..3 {
-                p[k] = (RED[k] as f32 * a + p[k] as f32 * (1.0 - a)) as u8;
-            }
-            p[3] = p[3].max((a * 255.0) as u8);
-        }
-    }
-    (px, size)
+/// The logo for this state as (pixels, size).
+pub fn logo_rgba(png: &[u8], state: &IconState) -> (Vec<u8>, u32) {
+    let (px, size, _) = decode_png(png);
+    (trayicon::compose(px, size, state), size)
 }
 
-fn tray_icon(status: Status, unread: bool) -> Result<tray_icon::Icon, tray_icon::BadIcon> {
-    let (px, size) = logo_rgba(LOGO_32, status != Status::Connected, unread);
+fn tray_icon(state: &IconState) -> Result<tray_icon::Icon, tray_icon::BadIcon> {
+    let (px, size) = logo_rgba(LOGO_32, state);
     tray_icon::Icon::from_rgba(px, size, size)
 }
 
@@ -151,7 +129,7 @@ impl Tray {
         }));
 
         let icon = TrayIconBuilder::new()
-            .with_icon(tray_icon(Status::Idle, false)?)
+            .with_icon(tray_icon(&IDLE)?)
             .with_tooltip(app_name)
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
@@ -160,45 +138,27 @@ impl Tray {
             Self {
                 icon,
                 dnd: dnd_item,
-                shown: (Status::Idle, 0),
+                shown: (IDLE, app_name.to_string()),
             },
             out_tx,
             rx,
         ))
     }
 
-    /// Updates icon and tooltip only when something changed.
-    pub fn set_state(&mut self, status: Status, unread: usize, app_name: &str) {
-        if self.shown == (status, unread) {
-            return;
-        }
-        self.shown = (status, unread);
-        if let Ok(icon) = tray_icon(status, unread > 0) {
+    /// Updates icon and tooltip, each only when it changed.
+    pub fn set_state(&mut self, state: IconState, tooltip: String) {
+        if self.shown.0 != state
+            && let Ok(icon) = tray_icon(&state)
+        {
             let _ = self.icon.set_icon(Some(icon)); // a failed icon update is cosmetic
         }
-        let tip = if unread > 0 {
-            format!("{app_name} ({unread})")
-        } else {
-            app_name.to_string()
-        };
-        let _ = self.icon.set_tooltip(Some(tip)); // cosmetic as well
+        if self.shown.1 != tooltip {
+            let _ = self.icon.set_tooltip(Some(tooltip.clone())); // cosmetic as well
+        }
+        self.shown = (state, tooltip);
     }
 
     pub fn set_dnd(&self, on: bool) {
         self.dnd.set_checked(on);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn offline_is_grey_and_unread_adds_red_dot() {
-        let (grey, size) = logo_rgba(LOGO_32, true, false);
-        assert!(grey.chunks(4).all(|p| p[0] == p[1] && p[1] == p[2]));
-        let (dotted, _) = logo_rgba(LOGO_32, false, true);
-        let i = ((size as f32 * 0.22) as usize * size as usize + (size as f32 * 0.78) as usize) * 4;
-        assert_eq!(dotted[i..i + 3], RED);
     }
 }
