@@ -498,9 +498,8 @@ impl App {
         }
     }
 
-    pub(super) fn save_bar(&mut self, ui: &mut egui::Ui) {
-        let t = self.t;
-        ui.add_space(theme::GAP / 2.0);
+    /// Version, copyright and license, above the save bar's separator.
+    pub(super) fn about_line(ui: &mut egui::Ui) {
         // One line, never wrapped: the link is the app name (not the configurable one).
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
@@ -516,6 +515,10 @@ impl App {
                 .color(theme::muted(ui.visuals().dark_mode)),
             );
         });
+    }
+
+    pub(super) fn save_bar(&mut self, ui: &mut egui::Ui) {
+        let t = self.t;
         ui.add_space(theme::GAP / 2.0);
         ui.horizontal(|ui| {
             if ui

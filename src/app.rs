@@ -780,6 +780,14 @@ impl eframe::App for App {
                     ui.set_opacity(fade);
                     Self::beside_grip(ui, grip, |ui| self.save_bar(ui))
                 });
+                // Stacked above the save bar, without a line, so it reads as the page's last row.
+                egui::Panel::bottom("about")
+                    .show_separator_line(false)
+                    .frame(egui::Frame::central_panel(ui.style()))
+                    .show(ui, |ui| {
+                        ui.set_opacity(fade);
+                        Self::beside_grip(ui, grip, Self::about_line)
+                    });
             }
             Tab::Messages if !self.publish_targets().is_empty() => {
                 egui::Panel::bottom("publish").show(ui, |ui| {
