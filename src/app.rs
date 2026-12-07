@@ -121,6 +121,8 @@ pub struct App {
     /// Clear in progress: start time and the topic being cleared (None = all). The cards slide
     /// out and fade, their height collapses, then the messages go.
     clearing: Option<(f64, Option<String>)>,
+    /// Newer release the worker found: version, release page. Shown until dismissed.
+    update: Option<(String, String)>,
     /// Messages that arrived while the messages tab was not visible.
     unread: usize,
     worker: UnboundedSender<UiCommand>,
@@ -192,6 +194,16 @@ impl App {
             status: vec![(false, None); p.cfg.servers.len()],
             fresh: HashMap::new(),
             clearing: None,
+            // Dev only: NTFY_DEBUG_UPDATE=9.9.9 shows the update notice.
+            update: cfg!(debug_assertions)
+                .then(|| std::env::var("NTFY_DEBUG_UPDATE").ok())
+                .flatten()
+                .map(|v| {
+                    (
+                        v,
+                        "https://github.com/JamDevLab/ntfy-desktop-native/releases".into(),
+                    )
+                }),
             shown_settings: false,
             view_since: f64::NEG_INFINITY,
             server_open: vec![p.cfg.servers.len() <= 1; p.cfg.servers.len()],
@@ -626,6 +638,9 @@ impl eframe::App for App {
                         };
                     }
                 }
+                WorkerEvent::UpdateAvailable { version, url } => {
+                    self.update = Some((version, url));
+                }
                 WorkerEvent::Published(result) => {
                     self.pub_sending = false;
                     match result {
@@ -1011,6 +1026,30 @@ impl App {
             ui.ctx().request_repaint(); // only while the animation runs
         }
         let dark = ui.visuals().dark_mode;
+        let mut dismissed = None;
+        if let Some((version, url)) = &self.update
+            && self.cfg.update_check
+            && *version != self.cfg.dismissed_update
+        {
+            card(ui, dark, Some((theme::ACCENT, 0.12)), |ui| {
+                ui.horizontal(|ui| {
+                    ui.hyperlink_to(t.update_available.replace("{}", version), url);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button(t.update_dismiss).clicked() {
+                            dismissed = Some(version.clone());
+                        }
+                    });
+                });
+            });
+        }
+        if let Some(v) = dismissed {
+            // View-only like pins: save without restarting the subscriptions.
+            self.draft.cfg.dismissed_update = v.clone();
+            self.cfg.dismissed_update = v;
+            if let Err(e) = self.cfg.save(&self.cfg_path) {
+                self.notice = Some(format!("{}: {e}", self.t.save_failed));
+            }
+        }
         let visible: Vec<&Entry> = self
             .messages
             .iter()
@@ -1523,6 +1562,10 @@ impl App {
                     });
                     section(ui, dark, t.sec_startup, |ui| {
                         ui.checkbox(&mut d.cfg.autostart, t.autostart);
+                    });
+                    section(ui, dark, t.sec_updates, |ui| {
+                        ui.checkbox(&mut d.cfg.update_check, t.update_check)
+                            .on_hover_text(t.update_check_hint);
                     });
                     // One line, never wrapped: the link is the app name (not the configurable one).
                     ui.horizontal(|ui| {

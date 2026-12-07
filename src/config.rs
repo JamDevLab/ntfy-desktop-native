@@ -36,6 +36,10 @@ pub struct Config {
     pub priority_colors: Vec<String>,
     /// Load previewable image attachments when their card is drawn, without a click.
     pub auto_images: bool,
+    /// Ask GitHub once a day whether a newer release exists (shows a notice, never installs).
+    pub update_check: bool,
+    /// Version whose notice the user dismissed; it does not come back.
+    pub dismissed_update: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,6 +144,8 @@ impl Default for Config {
             popup_window: None,
             priority_colors: Vec::new(),
             auto_images: false,
+            update_check: true,
+            dismissed_update: String::new(),
         }
     }
 }
@@ -293,6 +299,14 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(".tools/test")
             .join(name)
+    }
+
+    #[test]
+    fn old_files_check_for_updates() {
+        let cfg: Config = toml::from_str("[notify]\ndnd = true\n").unwrap();
+        assert!(cfg.update_check && cfg.dismissed_update.is_empty());
+        let cfg: Config = toml::from_str("update_check = false\n").unwrap();
+        assert!(!cfg.update_check);
     }
 
     #[test]

@@ -10,6 +10,7 @@ use ntfy_desktop_native::ntfy::{
 };
 use ntfy_desktop_native::preview;
 use ntfy_desktop_native::sound;
+use ntfy_desktop_native::update;
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -42,6 +43,8 @@ pub enum WorkerEvent {
         label: String,
         result: Result<(), String>,
     },
+    /// A newer release exists (version without `v`, release page on github.com).
+    UpdateAvailable { version: String, url: String },
     /// Result of a `UiCommand::FetchImage`: width, height and RGBA pixels.
     Image {
         url: String,
@@ -166,6 +169,9 @@ async fn run(
                 ui.clone(),
             ));
         }
+        if cfg.update_check {
+            tasks.spawn(update_loop(client.clone(), ui.clone()));
+        }
         loop {
             match cmd_rx.recv().await {
                 Some(UiCommand::Apply(new, ids)) => {
@@ -259,6 +265,39 @@ async fn subscribe(
             None => return, // wait for new settings
         }
     }
+}
+
+/// Asks GitHub for the newest release at start and then every 24 h. Errors (offline, 404 while
+/// the repo is private, rate limit) are ignored: it is a courtesy, not a feature to fail at.
+async fn update_loop(client: reqwest::Client, ui: Ui) {
+    loop {
+        if let Some(r) = latest_release(&client).await
+            && update::is_newer(env!("CARGO_PKG_VERSION"), &r.version)
+        {
+            ui.send(WorkerEvent::UpdateAvailable {
+                version: r.version,
+                url: r.url,
+            });
+        }
+        tokio::time::sleep(Duration::from_secs(24 * 60 * 60)).await;
+    }
+}
+
+async fn latest_release(client: &reqwest::Client) -> Option<update::Release> {
+    let body = client
+        .get(update::LATEST_URL)
+        .header("User-Agent", "ntfy-desktop-native")
+        .header("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .text()
+        .await
+        .ok()?;
+    update::parse_release(&body)
 }
 
 /// The credential store can block (D-Bus on Linux), so it is read off the async thread.

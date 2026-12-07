@@ -10,3 +10,4 @@ pub mod popup;
 pub mod preview;
 pub mod restart;
 pub mod sound;
+pub mod update;
