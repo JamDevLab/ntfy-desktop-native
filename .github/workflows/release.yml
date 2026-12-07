@@ -39,7 +39,7 @@ jobs:
         id: version
         run: echo "version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
 
-      # Windows: portable zip and installer (Inno Setup is preinstalled on the runner image).
+      # Windows: portable zip and installer (Inno Setup from the runner image, or Chocolatey).
       - name: Portable zip
         if: matrix.os == 'windows-latest'
         shell: pwsh
@@ -53,6 +53,8 @@ jobs:
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          # Not every runner image ships Inno Setup; install it if missing.
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           & $iscc "/DAppVersion=${{ steps.version.outputs.version }}" installer\ntfy-desktop-native.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
