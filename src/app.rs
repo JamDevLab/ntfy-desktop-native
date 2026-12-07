@@ -1561,14 +1561,14 @@ impl App {
                         });
                     });
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(t.priority_colors).strong());
+                        section_heading(ui, t.priority_colors);
                         if !d.cfg.priority_colors.is_empty()
                             && icon_button(ui, icon::RESTORE, t.default_colors).clicked()
                         {
                             d.cfg.priority_colors.clear();
                         }
                     });
-                    card(ui, dark, None, |ui| {
+                    indented(ui, |ui| {
                         // One row per priority: on/off, then a swatch with presets and a picker.
                         settings_grid("priority_colors").show(ui, |ui| {
                             for p in (1u8..=5).rev() {
@@ -1592,7 +1592,7 @@ impl App {
                             }
                         });
                     });
-                    ui.add_space(theme::GAP);
+                    ui.add_space(theme::GAP * 2.0);
                     section(ui, dark, t.sec_images, |ui| {
                         ui.checkbox(&mut d.cfg.auto_images, t.auto_images)
                             .on_hover_text(t.auto_images_hint);
@@ -2181,6 +2181,11 @@ fn input(text: &mut String) -> egui::TextEdit<'_> {
 /// Settings group: a heading and its controls indented below it, no frame.
 fn section(ui: &mut egui::Ui, _dark: bool, title: &str, add: impl FnOnce(&mut egui::Ui)) {
     section_heading(ui, title);
+    indented(ui, add);
+    ui.add_space(theme::GAP * 2.0);
+}
+
+fn indented(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
         .inner_margin(egui::Margin {
             left: theme::SECTION_INDENT,
@@ -2190,15 +2195,13 @@ fn section(ui: &mut egui::Ui, _dark: bool, title: &str, add: impl FnOnce(&mut eg
             ui.set_width(ui.available_width());
             add(ui);
         });
-    ui.add_space(theme::GAP * 2.0);
 }
 
 fn section_heading(ui: &mut egui::Ui, title: &str) {
     ui.label(
         RichText::new(title)
-            .size(theme::META_SIZE)
-            .strong()
-            .color(theme::muted(ui.visuals().dark_mode)),
+            .size(theme::SECTION_TITLE_SIZE)
+            .strong(),
     );
 }
 

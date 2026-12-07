@@ -49,6 +49,8 @@ pub const BADGE_TINT: f32 = 0.22;
 pub const CARD_RADIUS: u8 = 8;
 pub const CONTROL_RADIUS: u8 = 4;
 pub const GAP: f32 = 8.0;
+/// Settings group headings: bold and a step above body, like Windows 11 and GNOME settings.
+pub const SECTION_TITLE_SIZE: f32 = 16.0;
 /// Settings controls sit this far right of their group heading.
 pub const SECTION_INDENT: i8 = 12;
 /// Space between rows inside a message card, and between cards.
