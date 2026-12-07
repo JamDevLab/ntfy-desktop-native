@@ -936,6 +936,8 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
+                // The gap between cards is the spacing alone; a second add_space made it 12.
+                ui.spacing_mut().item_spacing.y = theme::CARD_GAP;
                 for entry in visible {
                     let mut del = false;
                     fire = message_card(
@@ -1633,7 +1635,6 @@ fn card(
         ui.painter()
             .rect_filled(bar, theme::STRIPE_WIDTH / 2.0, color);
     }
-    ui.add_space(theme::CARD_GAP);
     frame.response
 }
 
