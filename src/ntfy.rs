@@ -182,26 +182,67 @@ impl Action {
 /// Longer lines are dropped; real ntfy messages are at most a few KB (attachments are links).
 const MAX_LINE: usize = 1024 * 1024;
 
+/// Caps for fields a server controls, so one message cannot fill memory or the UI.
+const MAX_BODY: usize = 16 * 1024;
+const MAX_TITLE: usize = 1024;
+const MAX_TAGS: usize = 20;
+const MAX_TAG: usize = 64;
+const MAX_ACTIONS: usize = 3; // ntfy allows three
+
+/// Cuts `s` to at most `max` bytes on a char boundary and marks the cut with "…".
+fn truncate(s: &mut String, max: usize) {
+    if s.len() <= max {
+        return;
+    }
+    let mut end = max.saturating_sub('…'.len_utf8());
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s.truncate(end);
+    s.push('…');
+}
+
+impl Message {
+    /// Applies the field caps; called for everything that comes off the stream.
+    fn clamp(&mut self) {
+        if let Some(t) = &mut self.title {
+            truncate(t, MAX_TITLE);
+        }
+        if let Some(m) = &mut self.message {
+            truncate(m, MAX_BODY);
+        }
+        self.tags.truncate(MAX_TAGS);
+        self.tags.iter_mut().for_each(|t| truncate(t, MAX_TAG));
+        self.actions.truncate(MAX_ACTIONS);
+    }
+}
+
 #[derive(Default)]
 pub struct LineBuffer {
     buf: Vec<u8>,
+    /// Bytes of `buf` already searched for a newline, so a long line is scanned once.
+    scanned: usize,
 }
 
 impl LineBuffer {
     pub fn push(&mut self, chunk: &[u8]) -> Vec<Message> {
         self.buf.extend_from_slice(chunk);
         let mut out = Vec::new();
-        while let Some(pos) = self.buf.iter().position(|&b| b == b'\n') {
-            let line: Vec<u8> = self.buf.drain(..=pos).collect();
+        while let Some(pos) = self.buf[self.scanned..].iter().position(|&b| b == b'\n') {
+            let line: Vec<u8> = self.buf.drain(..=self.scanned + pos).collect();
+            self.scanned = 0;
             // open/keepalive events and malformed lines are skipped on purpose.
-            if let Ok(msg) = serde_json::from_slice::<Message>(&line)
+            if let Ok(mut msg) = serde_json::from_slice::<Message>(&line)
                 && msg.event == "message"
             {
+                msg.clamp();
                 out.push(msg);
             }
         }
+        self.scanned = self.buf.len();
         if self.buf.len() > MAX_LINE {
             self.buf.clear(); // a server that never sends a newline must not eat all memory
+            self.scanned = 0;
         }
         out
     }
@@ -388,6 +429,45 @@ mod tests {
         assert!(!is_safe_link("file:///C:/Windows/System32/calc.exe"));
         assert!(!is_safe_link("C:\\evil.exe"));
         assert!(!is_safe_link("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn long_fields_are_cut_on_char_boundaries() {
+        let tags: Vec<String> = (0..30).map(|_| "ä".repeat(100)).collect();
+        let actions = vec![serde_json::json!({"action":"copy","label":"a","value":"1"}); 5];
+        let m = serde_json::json!({"id":"x","time":1,"event":"message","topic":"t",
+            "title":"ö".repeat(2000),"message":"€".repeat(10_000),"tags":tags,
+            "actions":actions});
+        let msgs = LineBuffer::default().push(format!("{m}\n").as_bytes());
+        let m = &msgs[0];
+        let (title, body) = (m.title.as_ref().unwrap(), m.message.as_ref().unwrap());
+        assert!(title.len() <= MAX_TITLE && title.ends_with('…'));
+        assert!(body.len() <= MAX_BODY && body.ends_with('…'));
+        assert_eq!(m.tags.len(), MAX_TAGS);
+        assert!(
+            m.tags
+                .iter()
+                .all(|t| t.len() <= MAX_TAG && t.ends_with('…'))
+        );
+        assert_eq!(m.actions.len(), MAX_ACTIONS);
+        let mut short = "kurz".to_string();
+        truncate(&mut short, 4);
+        assert_eq!(short, "kurz");
+    }
+
+    #[test]
+    fn newline_search_resumes_where_it_stopped() {
+        let mut lb = LineBuffer::default();
+        let line = format!("{MSG}\n");
+        let mut n = 0;
+        for b in line.as_bytes() {
+            assert!(lb.scanned <= lb.buf.len());
+            n += lb.push(&[*b]).len();
+        }
+        assert_eq!(n, 1);
+        assert_eq!((lb.scanned, lb.buf.len()), (0, 0));
+        lb.push(b"partial");
+        assert_eq!(lb.scanned, 7); // the next push starts after these bytes
     }
 
     #[test]
