@@ -786,34 +786,40 @@ impl App {
                                 ui.spacing_mut().item_spacing = egui::vec2(theme::GAP / 2.0, 2.0);
                                 ui.spacing_mut().button_padding = theme::BUTTON_PAD;
                                 ui.spacing_mut().interact_size.y = theme::CONTROL_HEIGHT;
-                                for topic in &more {
-                                    ui.horizontal(|ui| {
-                                        let selected = self.topic_filter.as_ref() == Some(topic);
-                                        let size = egui::vec2(
-                                            theme::MENU_WIDTH
-                                                - theme::CONTROL_HEIGHT
-                                                - ui.spacing().item_spacing.x,
-                                            theme::CONTROL_HEIGHT,
-                                        );
-                                        if ui
-                                            .add(
-                                                egui::Button::selectable(
-                                                    selected,
-                                                    (label_of(topic), egui::Atom::grow()),
-                                                )
-                                                .min_size(size),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.topic_filter = Some(topic.clone());
-                                            ui.close();
-                                        }
-                                        if icon_button(ui, icon::PUSH_PIN, t.pin).clicked() {
-                                            edit(PinOp::Pin(topic));
-                                            ui.close();
+                                egui::ScrollArea::vertical()
+                                    .max_height(theme::MENU_MAX_HEIGHT)
+                                    .show(ui, |ui| {
+                                        for topic in &more {
+                                            ui.horizontal(|ui| {
+                                                let selected =
+                                                    self.topic_filter.as_ref() == Some(topic);
+                                                let size = egui::vec2(
+                                                    theme::MENU_WIDTH
+                                                        - theme::CONTROL_HEIGHT
+                                                        - ui.spacing().item_spacing.x,
+                                                    theme::CONTROL_HEIGHT,
+                                                );
+                                                if ui
+                                                    .add(
+                                                        egui::Button::selectable(
+                                                            selected,
+                                                            (label_of(topic), egui::Atom::grow()),
+                                                        )
+                                                        .min_size(size),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.topic_filter = Some(topic.clone());
+                                                    ui.close();
+                                                }
+                                                if icon_button(ui, icon::PUSH_PIN, t.pin).clicked()
+                                                {
+                                                    edit(PinOp::Pin(topic));
+                                                    ui.close();
+                                                }
+                                            });
                                         }
                                     });
-                                }
                             });
                         }
                     }

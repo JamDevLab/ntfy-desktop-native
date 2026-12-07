@@ -36,6 +36,8 @@ pub const CHIP_HEIGHT: f32 = 28.0;
 pub const CHIP_GAP: f32 = 4.0;
 /// Width of the "More" menu; each row is a topic and a pin button at `CONTROL_HEIGHT`.
 pub const MENU_WIDTH: f32 = 200.0;
+/// Tallest the "More" menu grows; longer lists scroll with the mouse wheel.
+pub const MENU_MAX_HEIGHT: f32 = 240.0;
 /// Glyph size of frameless icon buttons; their hit area is `CONTROL_HEIGHT` square.
 pub const ICON_SIZE: f32 = 20.0;
 /// Fade of hover feedback (icon buttons, chips).
