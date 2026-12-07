@@ -6,8 +6,9 @@
 PLAN.md
 private/
 
-# Rust build output
+# Rust build output and release packages
 target/
+dist/
 
 # Secrets and local data
 .env

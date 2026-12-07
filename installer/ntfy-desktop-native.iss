@@ -1,0 +1,67 @@
+; Inno Setup 6 script for the per-user Windows installer (no admin rights needed).
+; Build: ISCC.exe /DAppVersion=1.2.3 installer\ntfy-desktop-native.iss
+; Expects the release exe at target\release\ntfy-desktop-native.exe (override with /DExePath=...).
+; The installer lands in dist\ntfy-desktop-native-<version>-windows-x64-setup.exe.
+
+#ifndef AppVersion
+  #error Pass the version: ISCC.exe /DAppVersion=1.2.3 installer\ntfy-desktop-native.iss
+#endif
+#ifndef ExePath
+  #define ExePath "..\target\release\ntfy-desktop-native.exe"
+#endif
+
+#define AppName "ntfy Desktop Native"
+#define ExeName "ntfy-desktop-native.exe"
+; Must match src/winapp.rs: Windows groups and names toasts by this ID.
+#define Aumid "JamDevLab.NtfyDesktopNative"
+
+[Setup]
+; Fixed GUID: it identifies the install for upgrades and the uninstaller. Never change it.
+AppId={{8AEAA93F-54C3-4B86-8C0D-A499ABB94D5E}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=JamDevLab
+AppPublisherURL=https://github.com/JamDevLab/ntfy-desktop-native
+AppSupportURL=https://github.com/JamDevLab/ntfy-desktop-native/issues
+DefaultDirName={localappdata}\Programs\ntfy-desktop-native
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+LicenseFile=..\LICENSE
+SetupIconFile=..\assets\icon.ico
+UninstallDisplayIcon={app}\{#ExeName}
+WizardStyle=modern
+Compression=lzma2
+SolidCompression=yes
+OutputDir=..\dist
+OutputBaseFilename=ntfy-desktop-native-{#AppVersion}-windows-x64-setup
+; Closes a running instance before files are replaced.
+CloseApplications=yes
+RestartApplications=no
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "{#ExePath}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+; AppUserModelID on the shortcut is what ties the toasts to the app name and icon.
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ExeName}"; AppUserModelID: "{#Aumid}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ExeName}"; AppUserModelID: "{#Aumid}"; Tasks: desktopicon
+
+[Registry]
+; The app writes this autostart value itself (Settings > General); remove it on uninstall.
+; Config and message history in %APPDATA% and %LOCALAPPDATA% stay.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "ntfy-desktop-native"; ValueType: none; Flags: dontcreatekey uninsdeletevalue
+
+[Run]
+Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

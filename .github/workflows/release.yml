@@ -25,13 +25,7 @@ jobs:
     needs: check-version
     strategy:
       matrix:
-        include:
-          - os: windows-latest
-            binary: ntfy-desktop-native.exe
-            asset: ntfy-desktop-native-windows-x64.exe
-          - os: ubuntu-latest
-            binary: ntfy-desktop-native
-            asset: ntfy-desktop-native-linux-x64
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -41,23 +35,46 @@ jobs:
       # Rust is preinstalled on GitHub runners; no extra action needed.
       - run: cargo test --locked
       - run: cargo build --release --locked
-      - run: cp "target/release/${{ matrix.binary }}" "${{ matrix.asset }}"
-      # Debian/Ubuntu package; cargo-deb reuses the release build above.
+      - name: Read version
+        id: version
+        run: echo "version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+
+      # Windows: portable zip and installer (Inno Setup is preinstalled on the runner image).
+      - name: Portable zip
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          New-Item -ItemType Directory -Force dist, pkg | Out-Null
+          Copy-Item target\release\ntfy-desktop-native.exe, LICENSE, README.md pkg\
+          Compress-Archive -Path pkg\* -DestinationPath "dist\ntfy-desktop-native-$v-windows-x64-portable.zip"
+      - name: Installer
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=${{ steps.version.outputs.version }}" installer\ntfy-desktop-native.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: matrix.os == 'windows-latest'
+        with:
+          name: windows-x64
+          path: dist/ntfy-desktop-native-*-windows-x64-*
+
+      # Linux: raw binary and Debian/Ubuntu package; cargo-deb reuses the release build above.
       - name: Build .deb
         if: matrix.os == 'ubuntu-latest'
         run: |
+          mkdir dist
+          cp target/release/ntfy-desktop-native dist/ntfy-desktop-native-linux-x64
           cargo install cargo-deb --locked --version 3.8.0
           cargo deb --no-build --locked
-          cp target/debian/ntfy-desktop-native_*_amd64.deb ntfy-desktop-native-linux-x64.deb
+          cp target/debian/ntfy-desktop-native_*_amd64.deb dist/ntfy-desktop-native-linux-x64.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: matrix.os == 'ubuntu-latest'
         with:
-          name: ntfy-desktop-native-linux-x64.deb
-          path: ntfy-desktop-native-linux-x64.deb
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
+          name: linux-x64
+          path: dist/ntfy-desktop-native-linux-x64*
 
   release:
     needs: build
