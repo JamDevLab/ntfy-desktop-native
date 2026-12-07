@@ -1296,7 +1296,8 @@ impl App {
                     .color(theme::BAD),
             );
         }
-        if self.pub_more {
+        let open = self.pub_more;
+        reveal(ui, "publish_more", open, |ui| {
             let o = &mut self.pub_opts;
             ui.horizontal(|ui| {
                 ui.add(
@@ -1348,7 +1349,7 @@ impl App {
                             .desired_width(f32::INFINITY),
                     );
                 });
-        }
+        });
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("publish_topic")
                 .width(theme::PUBLISH_TOPIC_WIDTH)
@@ -1584,6 +1585,49 @@ fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> b
         );
     }
     resp.clicked()
+}
+
+/// Shows `add` while `open`, growing and shrinking its height over `ANIM_PANEL` with the content
+/// clipped (not squeezed), so the rows below slide instead of jumping. Closed costs nothing and
+/// repaints stop with the animation. The full height is measured while open and kept in memory.
+fn reveal(ui: &mut egui::Ui, salt: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
+    let id = ui.make_persistent_id(salt);
+    let t = ui.ctx().animate_bool_with_time(id, open, theme::ANIM_PANEL);
+    if t <= 0.0 {
+        return;
+    }
+    if t >= 1.0 {
+        let height = ui.scope(add).response.rect.height();
+        ui.data_mut(|d| d.insert_temp(id, height));
+        return;
+    }
+    let Some(full) = ui.data(|d| d.get_temp::<f32>(id)) else {
+        // Never measured: lay it out once unseen so the first frame does not jump.
+        let rect = ui.available_rect_before_wrap();
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).invisible());
+        add(&mut child);
+        ui.data_mut(|d| d.insert_temp(id, child.min_rect().height()));
+        ui.ctx().request_repaint();
+        return;
+    };
+    // Panels learn their height from the previous pass, so redo this one or the rows below
+    // would trail the animation by a frame.
+    if ui.ctx().current_pass_index() == 0 {
+        ui.ctx().request_discard("panel height animates");
+    }
+    let width = ui.available_width();
+    let height = full * egui::emath::easing::quadratic_in_out(t);
+    // The gap to the next row grows with the panel, or it would pop in at the first frame.
+    let gap = ui.spacing().item_spacing.y;
+    ui.spacing_mut().item_spacing.y = gap * t;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+    ui.spacing_mut().item_spacing.y = gap;
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(egui::Rect::from_min_size(rect.min, egui::vec2(width, full))),
+    );
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    add(&mut child);
 }
 
 /// Frameless icon-only button: tooltip for sighted users, the same text as accessible label.

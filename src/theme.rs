@@ -42,6 +42,8 @@ pub const MENU_MAX_HEIGHT: f32 = 240.0;
 pub const ICON_SIZE: f32 = 20.0;
 /// Fade of hover feedback (icon buttons, chips).
 pub const ANIM_HOVER: f32 = 0.12;
+/// Panels that open and close (send options, server cards).
+pub const ANIM_PANEL: f32 = 0.15;
 pub const BUTTON_PAD: egui::Vec2 = egui::vec2(8.0, 4.0);
 pub const INPUT_MARGIN: Margin = Margin::symmetric(8, 4);
 pub const TITLE_SIZE: f32 = 14.0;
