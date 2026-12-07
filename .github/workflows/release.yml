@@ -25,7 +25,7 @@ jobs:
     needs: check-version
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-24.04]  # Linux build pinned: its glibc (2.39) is the minimum users need
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -66,7 +66,7 @@ jobs:
 
       # Linux: raw binary and Debian/Ubuntu package; cargo-deb reuses the release build above.
       - name: Build .deb
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-24.04'
         run: |
           mkdir dist
           v="${{ steps.version.outputs.version }}"
@@ -75,7 +75,7 @@ jobs:
           cargo deb --no-build --locked
           cp target/debian/ntfy-desktop-native_*_amd64.deb "dist/ntfy-desktop-native-$v-linux-x64.deb"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-24.04'
         with:
           name: linux-x64
           path: dist/ntfy-desktop-native-*-linux-x64*

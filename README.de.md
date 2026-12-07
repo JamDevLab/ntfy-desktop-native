@@ -66,7 +66,7 @@ Die Programmdatei ist nicht code-signiert, deshalb zeigt Windows SmartScreen bei
 **Debian und Ubuntu**
 
 ```sh
-sudo apt install ./ntfy-desktop-native-<version>-linux-x64.deb
+sudo apt install ./ntfy-desktop-native-<version>-linux-x64.deb   # Ubuntu 24.04 / Debian 13 or newer
 ```
 
 Es gibt auch eine einfache Linux-Binary, `ntfy-desktop-native-<version>-linux-x64`. Das Tray-Symbol braucht einen StatusNotifier-Host (KDE und die meisten Desktops; unter GNOME die AppIndicator-Erweiterung, die Ubuntu mitbringt).

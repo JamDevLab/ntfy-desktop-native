@@ -66,7 +66,7 @@ The executable is not code-signed, so Windows SmartScreen may show "Windows prot
 **Debian and Ubuntu**
 
 ```sh
-sudo apt install ./ntfy-desktop-native-<version>-linux-x64.deb
+sudo apt install ./ntfy-desktop-native-<version>-linux-x64.deb   # Ubuntu 24.04 / Debian 13 or newer
 ```
 
 There is also a plain Linux binary, `ntfy-desktop-native-<version>-linux-x64`. The tray icon needs a StatusNotifier host (KDE and most desktops; on GNOME the AppIndicator extension, which Ubuntu ships).
