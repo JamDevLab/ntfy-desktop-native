@@ -197,7 +197,8 @@ impl App {
             pub_text: String::new(),
             pub_sending: false,
             pub_error: None,
-            pub_more: false,
+            // Dev only: NTFY_DEBUG_MORE=1 starts with the advanced send rows open.
+            pub_more: cfg!(debug_assertions) && std::env::var_os("NTFY_DEBUG_MORE").is_some(),
             pub_opts: PublishOpts::default(),
             messages: p.messages,
             cache: p.cache,
@@ -1319,6 +1320,26 @@ impl App {
                 );
                 ui.checkbox(&mut o.markdown, t.markdown);
             });
+            // Multiline above the bar: Enter is a newline, Ctrl+Enter sends. The key is consumed
+            // first, or the text field would insert a newline for it as well.
+            let id = ui.make_persistent_id("publish_text");
+            if ui.memory(|m| m.has_focus(id))
+                && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter))
+            {
+                send = true;
+            }
+            egui::ScrollArea::vertical()
+                .max_height(theme::PUBLISH_TEXT_MAX_HEIGHT)
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut self.pub_text)
+                            .id(id)
+                            .margin(theme::INPUT_MARGIN)
+                            .desired_rows(3)
+                            .hint_text(t.message_hint_multiline)
+                            .desired_width(f32::INFINITY),
+                    );
+                });
         }
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("publish_topic")
@@ -1329,14 +1350,19 @@ impl App {
                         ui.selectable_value(&mut self.pub_target, i, label);
                     }
                 });
-            let edit = ui.add(
-                input(&mut self.pub_text)
-                    .hint_text(t.message_hint)
-                    .desired_width(ui.available_width() - theme::PUBLISH_BUTTON_WIDTH),
-            );
-            if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                send = true;
-                edit.request_focus();
+            if self.pub_more {
+                // The text field is above; the topic select takes the room.
+                ui.add_space((ui.available_width() - theme::PUBLISH_BUTTON_WIDTH).max(0.0));
+            } else {
+                let edit = ui.add(
+                    input(&mut self.pub_text)
+                        .hint_text(t.message_hint)
+                        .desired_width(ui.available_width() - theme::PUBLISH_BUTTON_WIDTH),
+                );
+                if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    send = true;
+                    edit.request_focus();
+                }
             }
             let toggle = icon_button(ui, icon::SLIDERS_HORIZONTAL, t.more_options);
             if toggle.clicked() {

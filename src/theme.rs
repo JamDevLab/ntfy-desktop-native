@@ -43,6 +43,8 @@ pub const META_SIZE: f32 = 12.0;
 /// Outline on a chip while another chip is dragged over it.
 pub const DROP_STROKE: f32 = 1.5;
 pub const STRIPE_WIDTH: f32 = 4.0;
+/// Tallest the multiline message field grows (then it scrolls).
+pub const PUBLISH_TEXT_MAX_HEIGHT: f32 = 96.0;
 pub const PUBLISH_TOPIC_WIDTH: f32 = 112.0;
 /// Room left for the options toggle and the send button next to the message field.
 pub const PUBLISH_BUTTON_WIDTH: f32 = 128.0;

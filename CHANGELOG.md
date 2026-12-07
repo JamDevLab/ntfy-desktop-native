@@ -44,7 +44,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Copyright line in the About section of the General tab.
 - Optional server name (alias) shown in the publish dropdown, the status tooltip and the settings cards instead of the address.
 - The window remembers its size and position (and the popup its size), saved when it hides or quits; borderless windows can be resized with an optional corner grip.
-- Advanced send: a toggle next to Send reveals title, priority, tags and a Markdown checkbox. Messages are now published through the JSON API.
+- Advanced send: a toggle next to Send reveals title, priority, tags and a Markdown checkbox. Messages are now published through the JSON API. When open, the message field becomes a multiline box above the send row (Enter adds a line, Ctrl+Enter sends).
 - Topic labels: right-click a topic chip, "Rename…", to give it a display label (may start with an emoji). Shown on chips, in the More menu, on cards and in the send dropdown; subscriptions and filters keep the real topic name.
 - About line in Settings → General with version, copyright and license; the link goes to the project page.
 - Design guidelines (`docs/design.md`); spacing, type sizes and corner radii now follow a 4 px grid and the Windows 11 type ramp.
