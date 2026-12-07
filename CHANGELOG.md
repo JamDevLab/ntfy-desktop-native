@@ -28,6 +28,7 @@ First release, not published yet.
 - Windows installer (per user, no admin rights, optional desktop shortcut, uninstaller that keeps your data) and a portable zip; Debian/Ubuntu package (`.deb`) with desktop entry and icons.
 - Flat app icon (a bell inside a speech bubble) as exe icon, window, tray and toast logo; Material Design Icons for the interface (Apache-2.0).
 - Light and dark mode, subtle animations (120 to 200 ms, none while idle) and design guidelines in `docs/design.md`.
+- Catch-up summary: messages missed during standby or while the app was closed show as one toast ("N new messages while you were away") instead of one toast each; they all stay in the history.
 
 ### Security
 

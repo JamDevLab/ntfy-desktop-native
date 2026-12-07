@@ -1,6 +1,7 @@
 //! GUI-free core of ntfy-desktop-native, tested headless with `cargo test`.
 
 pub mod cache;
+pub mod catchup;
 pub mod config;
 pub mod download;
 pub mod emoji;

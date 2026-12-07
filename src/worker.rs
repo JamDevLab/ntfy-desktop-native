@@ -1,6 +1,7 @@
 //! Network worker: one tokio thread, one task per server. Talks to the UI only via channels.
 
 use eframe::egui;
+use ntfy_desktop_native::catchup;
 use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::download;
 use ntfy_desktop_native::emoji::split_tags;
@@ -109,6 +110,8 @@ struct Ui {
     ctx: egui::Context,
     #[cfg(not(windows))]
     app_name: String,
+    /// For the catch-up toast text; like `app_name` it is read at start, a change needs a restart.
+    language: String,
     sent: Sent,
     /// For toast buttons: they run on their own thread and hand `http` actions back to the worker.
     cmd: UnboundedSender<UiCommand>,
@@ -134,6 +137,7 @@ pub fn spawn(
         ctx,
         #[cfg(not(windows))]
         app_name: cfg.app_name.clone(),
+        language: cfg.language.clone(),
         sent: Sent::default(),
     };
     std::thread::Builder::new()
@@ -545,8 +549,10 @@ async fn stream_once(
     since: &mut Option<String>,
     backoff: &mut Backoff,
 ) -> (String, Option<u16>) {
+    let now = chrono::Utc::now().timestamp();
+    let started = std::time::Instant::now();
     // 60 s margin for clock skew between us and the server.
-    let connected_at = chrono::Utc::now().timestamp() - 60;
+    let connected_at = now - 60;
     let mut resp = match req.send().await.and_then(|r| r.error_for_status()) {
         Ok(r) => r,
         Err(e) => return (e.to_string(), e.status().map(|s| s.as_u16())),
@@ -563,25 +569,74 @@ async fn stream_once(
         error: None,
     });
     let mut lines = LineBuffer::default();
-    loop {
-        let chunk = match tokio::time::timeout(READ_TIMEOUT, resp.chunk()).await {
-            Err(_) => return ("no data from server (timeout)".into(), None),
-            Ok(Err(e)) => return (e.to_string(), None),
-            Ok(Ok(None)) => return ("server closed the connection".into(), None),
+    // Messages from the opening burst that would toast; one summary toast if there are several.
+    let mut missed: Vec<(Message, String)> = Vec::new();
+    let out = loop {
+        // While a burst is pending, a short pause in the data means it is over.
+        let wait = if missed.is_empty() {
+            READ_TIMEOUT
+        } else {
+            Duration::from_millis(700)
+        };
+        let chunk = match tokio::time::timeout(wait, resp.chunk()).await {
+            Err(_) if !missed.is_empty() => {
+                flush_missed(&mut missed, ui);
+                continue;
+            }
+            Err(_) => break ("no data from server (timeout)".into(), None),
+            Ok(Err(e)) => break (e.to_string(), None),
+            Ok(Ok(None)) => break ("server closed the connection".into(), None),
             Ok(Ok(Some(c))) => c,
         };
         for msg in lines.push(&chunk) {
             *since = Some(msg.id.clone());
+            let backlog = catchup::is_backlog(msg.time, now, started.elapsed().as_secs());
+            if !backlog {
+                flush_missed(&mut missed, ui); // keep the order: backlog first
+            }
             if !take_sent(&ui.sent, &msg) && should_notify(&msg, notify, local_minutes()) {
                 let sound = sound::sound_for(&notify.sounds, msg.priority, cfg!(windows));
-                show_toast(&msg, ui.clone(), &sound);
+                if backlog {
+                    missed.push((msg.clone(), sound));
+                } else {
+                    show_toast(&msg, ui.clone(), &sound);
+                }
             }
             ui.send(WorkerEvent::Message {
                 server: server.to_string(),
                 msg: Box::new(msg),
             });
         }
+    };
+    flush_missed(&mut missed, ui);
+    out
+}
+
+/// Shows the collected backlog: one message toasts normally, several get one summary toast
+/// (with the loudest sound among them).
+fn flush_missed(missed: &mut Vec<(Message, String)>, ui: &Ui) {
+    match missed.len() {
+        0 => {}
+        1 => {
+            let (msg, sound) = &missed[0];
+            show_toast(msg, ui.clone(), sound);
+        }
+        n => {
+            let (loudest, sound) = missed
+                .iter()
+                .max_by_key(|(m, _)| m.priority)
+                .expect("more than one entry");
+            let mut summary = test_message(loudest.priority);
+            let title = crate::i18n::strings(&ui.language)
+                .missed_toast
+                .replace("{n}", &n.to_string());
+            summary.title = Some(title);
+            summary.topic = catchup::topics_label(missed.iter().map(|(m, _)| m.topic.as_str()));
+            summary.message = Some(summary.topic.clone());
+            show_toast(&summary, ui.clone(), sound);
+        }
     }
+    missed.clear();
 }
 
 fn local_minutes() -> u16 {
