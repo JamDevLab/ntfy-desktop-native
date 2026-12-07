@@ -14,6 +14,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Message list with color emoji tags, priority, links, actions and attachments; light and dark mode.
 - English and German interface.
 - Login with access token or username and password, stored in the system credential store.
+- Resize handle setting (off by default) for the borderless window styles; it takes its own corner so content never sits under it. "Reset size" restores the default size at once and forgets the saved geometry.
 - Window style setting: normal window, popup at the tray icon, or borderless window docked at the bottom right that does not hide when it loses focus. Replaces the popup checkbox; old configs keep working.
 - Option to start with the system (hidden in the tray).
 - Message history survives restarts (last 500 messages); messages sent while the app was closed are fetched on start.
@@ -40,7 +41,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Header status is a colored dot (green connected, amber connecting or no topics, red offline; pulses while connecting); hover text names the state and per-server errors, a click reconnects.
 - Copyright line in the About section of the General tab.
 - Optional server name (alias) shown in the publish dropdown, the status tooltip and the settings cards instead of the address.
-- The window remembers its size and position (and the popup its size), saved when it hides or quits; the borderless popup can be resized with a corner grip.
+- The window remembers its size and position (and the popup its size), saved when it hides or quits; borderless windows can be resized with an optional corner grip.
 - Advanced send: a toggle next to Send reveals title, priority, tags and a Markdown checkbox. Messages are now published through the JSON API.
 - Topic labels: right-click a topic chip, "Rename…", to give it a display label (may start with an emoji). Shown on chips, in the More menu, on cards and in the send dropdown; subscriptions and filters keep the real topic name.
 - About line in Settings → General with version, copyright and license; the link goes to the project page.

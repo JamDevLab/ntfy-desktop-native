@@ -14,7 +14,7 @@ mod worker;
 
 use eframe::egui;
 use ntfy_desktop_native::cache::{self, Cache};
-use ntfy_desktop_native::config::{Config, MIN_WINDOW, WindowGeom, WindowMode};
+use ntfy_desktop_native::config::{Config, DEFAULT_WINDOW, MIN_WINDOW, WindowGeom, WindowMode};
 use std::path::PathBuf;
 
 fn config_path() -> PathBuf {
@@ -68,7 +68,9 @@ fn main() -> eframe::Result {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(&cfg.app_name)
         .with_app_id("ntfy-desktop-native")
-        .with_inner_size(saved.map_or([440.0, 640.0], |g| [g.width, g.height]))
+        .with_inner_size(saved.map_or([DEFAULT_WINDOW.0, DEFAULT_WINDOW.1], |g| {
+            [g.width, g.height]
+        }))
         .with_min_inner_size([MIN_WINDOW.0, MIN_WINDOW.1])
         .with_icon(egui::IconData {
             rgba,

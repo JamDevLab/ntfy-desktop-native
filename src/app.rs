@@ -9,8 +9,8 @@ use crate::worker::{UiCommand, WorkerEvent};
 use eframe::egui::{self, RichText};
 use egui_phosphor::regular as icon;
 use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
-use ntfy_desktop_native::config::WindowMode;
 use ntfy_desktop_native::config::{Config, PinOp, Server, WindowGeom, apply_pin_op, split_pinned};
+use ntfy_desktop_native::config::{DEFAULT_WINDOW, WindowMode};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::markdown::{self, Block, Span};
 use ntfy_desktop_native::ntfy::{PublishOpts, is_http_url, is_safe_link};
@@ -306,14 +306,70 @@ impl App {
             })
     }
 
-    /// Corner grip of the borderless popup, in the corner away from the tray icon.
-    fn resize_grip(&self, ctx: &egui::Context) {
-        let ppp = ctx.pixels_per_point();
+    /// Back to the default size right now (and in borderless styles back to the anchor), and
+    /// forget the saved geometry.
+    fn reset_size(&mut self, ctx: &egui::Context) {
+        let (w, h) = DEFAULT_WINDOW;
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
+        if self.mode.borderless() {
+            let screen = ctx
+                .input(|i| i.viewport().monitor_size)
+                .unwrap_or(egui::vec2(1920.0, 1080.0));
+            let (x, y) = popup::position(
+                self.anchor(ctx.pixels_per_point()),
+                (w, h),
+                (screen.x, screen.y),
+            );
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
+        }
+        self.geom = None;
+        let borderless = self.mode.borderless();
+        for c in [&mut self.cfg, &mut self.draft.cfg] {
+            if borderless {
+                c.popup_window = None;
+            } else {
+                c.window = None;
+            }
+        }
+        if let Err(e) = self.cfg.save(&self.cfg_path) {
+            eprintln!("window geometry: {e}");
+        }
+    }
+
+    /// Corner of the grip as (top, left), or None when it is off or the window has a frame.
+    /// It sits away from the tray icon, so the window grows away from it.
+    fn grip_corner(&self, ctx: &egui::Context) -> Option<(bool, bool)> {
+        if !(self.mode.borderless() && self.cfg.resize_handle) {
+            return None;
+        }
         let screen = ctx
             .input(|i| i.viewport().monitor_size)
             .unwrap_or(egui::vec2(1920.0, 1080.0));
-        let icon = self.anchor(ppp);
-        let (top, left) = popup::grip_corner(icon, (screen.x, screen.y));
+        let icon = self.anchor(ctx.pixels_per_point());
+        Some(popup::grip_corner(icon, (screen.x, screen.y)))
+    }
+
+    /// Runs `add` in a column that leaves a bottom grip's corner free (the header does the
+    /// same for a top grip).
+    fn beside_grip(ui: &mut egui::Ui, grip: Option<(bool, bool)>, add: impl FnOnce(&mut egui::Ui)) {
+        let Some((_, left)) = grip.filter(|g| !g.0) else {
+            return add(ui);
+        };
+        ui.horizontal_top(|ui| {
+            if left {
+                ui.add_space(theme::GRIP_SIZE);
+            }
+            ui.vertical(|ui| {
+                if !left {
+                    ui.set_max_width(ui.available_width() - theme::GRIP_SIZE);
+                }
+                add(ui);
+            });
+        });
+    }
+
+    /// Corner grip of the borderless window styles (`beside_grip` keeps content out of it).
+    fn resize_grip(&self, ctx: &egui::Context, (top, left): (bool, bool)) {
         let rect = ctx.content_rect();
         let size = egui::Vec2::splat(theme::GRIP_SIZE);
         let pos = egui::pos2(
@@ -384,7 +440,7 @@ impl App {
                 .unwrap_or(egui::vec2(1920.0, 1080.0));
             let win = ctx
                 .input(|i| i.viewport().outer_rect)
-                .map_or(egui::vec2(440.0, 640.0), |r| r.size());
+                .map_or(egui::vec2(DEFAULT_WINDOW.0, DEFAULT_WINDOW.1), |r| r.size());
             let (x, y) = popup::position(self.anchor(ppp), (win.x, win.y), (screen.x, screen.y));
             ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
         }
@@ -597,13 +653,17 @@ impl eframe::App for App {
         debug_screenshot(ui.ctx());
         let t = self.t;
         self.track_geometry(ui.ctx());
-        if self.mode.borderless() {
-            self.resize_grip(ui.ctx());
+        let grip = self.grip_corner(ui.ctx());
+        if let Some(corner) = grip {
+            self.resize_grip(ui.ctx(), corner);
         }
         egui::Panel::top("top").show(ui, |ui| {
             // No extra spacing around the row: the panel's symmetric margin keeps the dot equally
             // far from the top edge and the separator line; the right inset is matched below.
             ui.horizontal(|ui| {
+                if grip == Some((true, true)) {
+                    ui.add_space(theme::GRIP_SIZE);
+                }
                 let label = if self.unread > 0 {
                     format!("{} ({})", t.messages, self.unread)
                 } else {
@@ -620,6 +680,9 @@ impl eframe::App for App {
                     RichText::new(t.settings).size(theme::TITLE_SIZE),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if grip == Some((true, false)) {
+                        ui.add_space(theme::GRIP_SIZE);
+                    }
                     // Same distance to the right edge as the dot has to the top edge.
                     let screen = ui.ctx().content_rect();
                     let top = ui.max_rect().center().y - theme::STATUS_DOT / 2.0 - screen.top();
@@ -630,10 +693,13 @@ impl eframe::App for App {
         });
         match self.tab {
             Tab::Settings => {
-                egui::Panel::bottom("save").show(ui, |ui| self.save_bar(ui));
+                egui::Panel::bottom("save")
+                    .show(ui, |ui| Self::beside_grip(ui, grip, |ui| self.save_bar(ui)));
             }
             Tab::Messages if !self.publish_targets().is_empty() => {
-                egui::Panel::bottom("publish").show(ui, |ui| self.publish_bar(ui));
+                egui::Panel::bottom("publish").show(ui, |ui| {
+                    Self::beside_grip(ui, grip, |ui| self.publish_bar(ui))
+                });
             }
             Tab::Messages => {}
         }
@@ -1060,6 +1126,7 @@ impl App {
                 }
                 SettingsTab::General => {
                     let d = &mut self.draft;
+                    let mut reset_size = false;
                     ui.horizontal(|ui| {
                         ui.label(t.language);
                         egui::ComboBox::from_id_salt("language")
@@ -1115,7 +1182,12 @@ impl App {
                                 .color(theme::muted(dark)),
                         );
                     }
+                    ui.checkbox(&mut d.cfg.resize_handle, t.resize_handle)
+                        .on_hover_text(t.resize_handle_hint);
                     ui.checkbox(&mut d.cfg.autostart, t.autostart);
+                    if ui.button(t.reset_size).clicked() {
+                        reset_size = true;
+                    }
 
                     ui.add_space(theme::GAP);
                     // One line, never wrapped: the link is the app name (not the configurable one).
@@ -1133,6 +1205,9 @@ impl App {
                             .color(theme::muted(dark)),
                         );
                     });
+                    if reset_size {
+                        self.reset_size(ui.ctx());
+                    }
                 }
             });
     }

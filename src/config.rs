@@ -16,6 +16,8 @@ pub struct Config {
     pub popup: bool,
     /// How the window looks and behaves. Missing in old files: derived from `popup`, see `mode`.
     pub window_mode: Option<WindowMode>,
+    /// Show the corner grip in the borderless window styles.
+    pub resize_handle: bool,
     /// Start with the user session (hidden in the tray).
     pub autostart: bool,
     /// Shown in the window title, tray tooltip and toasts.
@@ -48,6 +50,9 @@ impl WindowMode {
         self != Self::Normal
     }
 }
+
+/// Window size on first start and after "Reset size" (points).
+pub const DEFAULT_WINDOW: (f32, f32) = (440.0, 640.0);
 
 /// Smallest window the UI is laid out for (points).
 pub const MIN_WINDOW: (f32, f32) = (340.0, 400.0);
@@ -122,6 +127,7 @@ impl Default for Config {
             language: "auto".into(),
             popup: false,
             window_mode: None,
+            resize_handle: false,
             autostart: false,
             app_name: "ntfy Desktop Native".into(),
             pinned: None,
@@ -311,6 +317,7 @@ mod tests {
     fn window_mode_derives_from_old_popup_flag() {
         let mode = |t: &str| toml::from_str::<Config>(t).unwrap().mode();
         assert_eq!(mode(""), WindowMode::Normal);
+        assert!(!toml::from_str::<Config>("").unwrap().resize_handle);
         assert_eq!(mode("popup = true\n"), WindowMode::Popup);
         assert_eq!(
             mode("popup = true\nwindow_mode = \"docked\"\n"),
