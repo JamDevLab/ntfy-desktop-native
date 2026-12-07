@@ -37,6 +37,7 @@ jobs:
       - run: cargo build --release --locked
       - name: Read version
         id: version
+        shell: bash
         run: echo "version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
 
       # Windows: portable zip and installer (Inno Setup from the runner image, or Chocolatey).
@@ -46,7 +47,7 @@ jobs:
         run: |
           $v = "${{ steps.version.outputs.version }}"
           New-Item -ItemType Directory -Force dist, pkg | Out-Null
-          Copy-Item target\release\ntfy-desktop-native.exe, LICENSE, README.md pkg\
+          Copy-Item target\release\ntfy-desktop-native.exe, LICENSE, README.md, THIRD-PARTY-NOTICES.md pkg\
           Compress-Archive -Path pkg\* -DestinationPath "dist\ntfy-desktop-native-$v-windows-x64-portable.zip"
       - name: Installer
         if: matrix.os == 'windows-latest'
@@ -68,15 +69,16 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           mkdir dist
-          cp target/release/ntfy-desktop-native dist/ntfy-desktop-native-linux-x64
+          v="${{ steps.version.outputs.version }}"
+          cp target/release/ntfy-desktop-native "dist/ntfy-desktop-native-$v-linux-x64"
           cargo install cargo-deb --locked --version 3.8.0
           cargo deb --no-build --locked
-          cp target/debian/ntfy-desktop-native_*_amd64.deb dist/ntfy-desktop-native-linux-x64.deb
+          cp target/debian/ntfy-desktop-native_*_amd64.deb "dist/ntfy-desktop-native-$v-linux-x64.deb"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: matrix.os == 'ubuntu-latest'
         with:
           name: linux-x64
-          path: dist/ntfy-desktop-native-linux-x64*
+          path: dist/ntfy-desktop-native-*-linux-x64*
 
   release:
     needs: build

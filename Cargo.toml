@@ -56,6 +56,7 @@ depends = "$auto"
 extended-description = "Native tray client for ntfy (ntfy.sh and self-hosted): notifications, message history and publishing, without a browser."
 assets = [
     ["target/release/ntfy-desktop-native", "usr/bin/", "755"],
+    ["THIRD-PARTY-NOTICES.md", "usr/share/doc/ntfy-desktop-native/", "644"],
     ["assets/ntfy-desktop-native.desktop", "usr/share/applications/", "644"],
     ["assets/icon-16.png", "usr/share/icons/hicolor/16x16/apps/ntfy-desktop-native.png", "644"],
     ["assets/icon-32.png", "usr/share/icons/hicolor/32x32/apps/ntfy-desktop-native.png", "644"],

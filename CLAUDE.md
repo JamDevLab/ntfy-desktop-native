@@ -59,7 +59,7 @@ Set `version` in `Cargo.toml`, date the CHANGELOG sections (`CHANGELOG.md` and `
 - Icons: `docs/icon.svg` is the single source; `tools/make-icons.sh` regenerates `assets/icon-*.png` and `assets/icon.ico` (committed; embedded via `include_bytes!` and `build.rs` + `assets/app.rc` for the exe icon). Windows toasts read `IconUri` (PNG in the data dir, written by `src/winapp.rs`).
 - Config key `app_name` (default "ntfy Desktop Native") is display-only; the AUMID, config dir and binary name stay fixed.
 - Single instance (`src/instance.rs`): Unix socket `$XDG_RUNTIME_DIR/ntfy-desktop-native.sock` on Linux, localhost TCP port 47913 on Windows (and Linux without that variable). Handshake `ntfy-desktop-native show <user>` / `ok <user>`. Changing the address or the handshake lets an old and a new version run side by side once.
-- Release asset names `ntfy-desktop-native-<version>-windows-x64-{setup.exe,portable.zip}`, `ntfy-desktop-native-linux-x64`, `.deb`: the README and the release notes point to them.
+- Release asset names `ntfy-desktop-native-<version>-windows-x64-{setup.exe,portable.zip}`, `ntfy-desktop-native-<version>-linux-x64` and `.deb`: the README and the release notes point to them.
 
 ## Domain rules
 

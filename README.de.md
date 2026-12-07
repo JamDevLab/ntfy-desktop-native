@@ -66,10 +66,10 @@ Die Programmdatei ist nicht code-signiert, deshalb zeigt Windows SmartScreen bei
 **Debian und Ubuntu**
 
 ```sh
-sudo apt install ./ntfy-desktop-native-linux-x64.deb
+sudo apt install ./ntfy-desktop-native-<version>-linux-x64.deb
 ```
 
-Es gibt auch eine einfache Linux-Binary, `ntfy-desktop-native-linux-x64`. Das Tray-Symbol braucht einen StatusNotifier-Host (KDE und die meisten Desktops; unter GNOME die AppIndicator-Erweiterung, die Ubuntu mitbringt).
+Es gibt auch eine einfache Linux-Binary, `ntfy-desktop-native-<version>-linux-x64`. Das Tray-Symbol braucht einen StatusNotifier-Host (KDE und die meisten Desktops; unter GNOME die AppIndicator-Erweiterung, die Ubuntu mitbringt).
 
 Danach öffnest du die Einstellungen, trägst Server und Topics ein und speicherst.
 
@@ -107,7 +107,7 @@ Dieses Projekt wurde mit Hilfe von KI-Werkzeugen (Claude von Anthropic) entwicke
 
 ntfy-desktop-native steht unter der [GNU Affero General Public License v3.0](LICENSE) oder später (AGPL-3.0-or-later). Copyright (C) 2026 JamDevLab.
 
-Die Binary enthält einen Ausschnitt der Schrift [Material Design Icons](https://pictogrammers.com/library/mdi/) (Pictogrammers, Apache-2.0, siehe [assets/mdi-LICENSE.txt](assets/mdi-LICENSE.txt)). Die Rust-Abhängigkeiten (siehe `Cargo.lock`) behalten ihre eigenen Lizenzen.
+Die Binary enthält einen Ausschnitt der Schrift [Material Design Icons](https://pictogrammers.com/library/mdi/) (Pictogrammers, Apache-2.0, siehe [assets/mdi-LICENSE.txt](assets/mdi-LICENSE.txt)). Die Rust-Abhängigkeiten behalten ihre eigenen Lizenzen; alle mitgelieferten Komponenten stehen in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ### Marken
 
