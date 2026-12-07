@@ -470,13 +470,18 @@ impl App {
             }
         };
         ui.horizontal_wrapped(|ui| {
+            let sp = ui.spacing_mut();
+            sp.button_padding = theme::CHIP_PAD;
+            sp.interact_size.y = theme::CHIP_HEIGHT;
+            sp.item_spacing = egui::vec2(theme::CHIP_GAP, theme::CHIP_GAP);
+            let chip = |text: String| RichText::new(text).size(theme::CHIP_SIZE);
             if !topics.is_empty() {
-                ui.selectable_value(&mut self.topic_filter, None, t.all_topics);
+                ui.selectable_value(&mut self.topic_filter, None, chip(t.all_topics.into()));
                 for (i, topic) in shown.iter().enumerate() {
                     let muted = muted_topics.iter().any(|m| m == topic);
                     let selected = self.topic_filter.as_deref() == Some(topic);
                     let resp = ui.add(
-                        egui::Button::selectable(selected, label_of(topic))
+                        egui::Button::selectable(selected, chip(label_of(topic)))
                             .sense(egui::Sense::click_and_drag()),
                     );
                     if resp.clicked() {
@@ -521,18 +526,36 @@ impl App {
                 if !more.is_empty() {
                     // Name the selected topic on the button when it is hidden in the menu.
                     let hidden = self.topic_filter.as_ref().filter(|f| more.contains(f));
-                    let mut text = egui::RichText::new(match hidden {
-                        Some(f) => f.clone(),
+                    let mut text = chip(match hidden {
+                        Some(f) => format!("{f} {}", icon::CARET_DOWN),
                         None => format!("{} ({}) {}", t.more, more.len(), icon::CARET_DOWN),
                     });
                     if hidden.is_some() {
                         text = text.color(theme::ACCENT).strong();
                     }
                     ui.menu_button(text, |ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(theme::GAP / 2.0, 2.0);
+                        ui.spacing_mut().button_padding = theme::BUTTON_PAD;
+                        ui.spacing_mut().interact_size.y = theme::CONTROL_HEIGHT;
                         for topic in &more {
                             ui.horizontal(|ui| {
                                 let selected = self.topic_filter.as_ref() == Some(topic);
-                                if ui.selectable_label(selected, label_of(topic)).clicked() {
+                                let size = egui::vec2(
+                                    theme::MENU_WIDTH
+                                        - theme::CONTROL_HEIGHT
+                                        - ui.spacing().item_spacing.x,
+                                    theme::CONTROL_HEIGHT,
+                                );
+                                if ui
+                                    .add(
+                                        egui::Button::selectable(
+                                            selected,
+                                            (label_of(topic), egui::Atom::grow()),
+                                        )
+                                        .min_size(size),
+                                    )
+                                    .clicked()
+                                {
                                     self.topic_filter = Some(topic.clone());
                                     ui.close();
                                 }
@@ -991,7 +1014,10 @@ fn time_edit(ui: &mut egui::Ui, minutes: &mut u16) {
 
 /// Icon-only button: tooltip for sighted users, the same text as accessible label.
 fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
-    let resp = ui.button(glyph).on_hover_text(label);
+    let square = egui::vec2(theme::CONTROL_HEIGHT, theme::CONTROL_HEIGHT);
+    let resp = ui
+        .add(egui::Button::new(glyph).min_size(square))
+        .on_hover_text(label);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     resp
 }

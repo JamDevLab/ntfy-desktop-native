@@ -35,5 +35,6 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Einfache Web-Adressen in Nachrichten sind anklickbar.
 - Topics anheften: angeheftete Topics erscheinen als Filter-Chips (Rechtsklick: anheften, lösen, verschieben, oder per Drag & Drop sortieren), die übrigen liegen im Menü "Mehr". Der Button "Leeren" sitzt jetzt neben dem Suchfeld.
 - Bedienelemente nutzen die Phosphor-Icon-Schrift (mitgeliefert, MIT) statt Emoji und Textsymbolen; reine Icon-Buttons haben Tooltip und Barrierefreiheits-Label.
+- Kompaktere Topic-Chips (weniger Padding, kleinere Schrift, auch "Alle"); das Menü "Mehr" hat ein Aufklapp-Symbol, gleich hohe Zeilen mit Pin-Icon-Button und hebt das gewählte Topic hervor.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

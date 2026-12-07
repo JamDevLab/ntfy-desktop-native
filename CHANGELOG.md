@@ -36,5 +36,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Bare web addresses in messages are clickable.
 - Pin topics: pinned topics show as filter chips (right-click: pin, unpin, move, or drag to reorder), the rest sit in a "More" menu. The Clear button moved next to the search box.
 - UI controls use the Phosphor icon font (bundled, MIT) instead of emoji and text symbols; icon-only buttons have a tooltip and an accessible label.
+- Compact topic chips (smaller padding and font, also "All"); the "More" menu has a drop-down icon, rows of equal height with a pin icon button, and the selected topic highlighted.
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main
