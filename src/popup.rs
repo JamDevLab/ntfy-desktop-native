@@ -30,6 +30,24 @@ pub fn position(icon: Option<Rect>, win: (f32, f32), screen: (f32, f32)) -> (f32
     (x, y.clamp(MARGIN.min(max_y), max_y))
 }
 
+/// Top-left corner that puts a window flush into the bottom right corner of `work`.
+pub fn docked_position(work: Rect, win: (f32, f32)) -> (f32, f32) {
+    (
+        (work.x + work.w - win.0).max(work.x),
+        (work.y + work.h - win.1).max(work.y),
+    )
+}
+
+/// Work area guess when the OS does not tell it: the whole screen minus room for a bottom taskbar.
+pub fn fallback_work_area(screen: (f32, f32)) -> Rect {
+    Rect {
+        x: 0.0,
+        y: 0.0,
+        w: screen.0,
+        h: (screen.1 - TASKBAR).max(0.0),
+    }
+}
+
 /// Corner of the popup farthest from the tray icon, as (top, left): where a resize grip fits.
 /// Mirrors `position`: the popup opens above a bottom icon and centered on it horizontally.
 pub fn grip_corner(icon: Option<Rect>, screen: (f32, f32)) -> (bool, bool) {
@@ -86,6 +104,24 @@ mod tests {
     #[test]
     fn bottom_right_without_icon() {
         assert_eq!(position(None, WIN, SCREEN), (1472.0, 384.0));
+    }
+
+    #[test]
+    fn docked_is_flush_with_the_work_area() {
+        // Taskbar on the left (x = 48) and bottom (60 px): window touches the right and bottom edge.
+        let work = Rect {
+            x: 48.0,
+            y: 0.0,
+            w: 1872.0,
+            h: 1020.0,
+        };
+        assert_eq!(docked_position(work, WIN), (1480.0, 380.0));
+        assert_eq!(
+            docked_position(fallback_work_area(SCREEN), WIN),
+            (1480.0, 384.0)
+        );
+        // Larger than the work area: stays at its top left corner.
+        assert_eq!(docked_position(work, (4000.0, 4000.0)), (48.0, 0.0));
     }
 
     #[test]

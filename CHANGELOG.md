@@ -48,5 +48,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Design guidelines (`docs/design.md`); spacing, type sizes and corner radii now follow a 4 px grid and the Windows 11 type ramp.
 - Taller tab bar with equal space around the status dot.
 - Server cards in the settings collapse; the header shows the name and status color. With several servers only a newly added one starts open.
+- Docked window style sits flush in the bottom right corner of the work area (no gap).
 
 [Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/commits/main

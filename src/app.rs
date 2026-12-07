@@ -309,20 +309,28 @@ impl App {
             })
     }
 
+    /// Where a borderless window of size `win` goes: bottom right of the work area when docked,
+    /// else next to the tray icon.
+    fn placement(&self, ctx: &egui::Context, win: (f32, f32)) -> (f32, f32) {
+        let ppp = ctx.pixels_per_point();
+        let screen = ctx
+            .input(|i| i.viewport().monitor_size)
+            .unwrap_or(egui::vec2(1920.0, 1080.0));
+        let screen = (screen.x, screen.y);
+        if self.mode == WindowMode::Docked {
+            let work = os_work_area(ppp).unwrap_or_else(|| popup::fallback_work_area(screen));
+            return popup::docked_position(work, win);
+        }
+        popup::position(self.anchor(ppp), win, screen)
+    }
+
     /// Back to the default size right now (and in borderless styles back to the anchor), and
     /// forget the saved geometry.
     fn reset_size(&mut self, ctx: &egui::Context) {
         let (w, h) = DEFAULT_WINDOW;
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
         if self.mode.borderless() {
-            let screen = ctx
-                .input(|i| i.viewport().monitor_size)
-                .unwrap_or(egui::vec2(1920.0, 1080.0));
-            let (x, y) = popup::position(
-                self.anchor(ctx.pixels_per_point()),
-                (w, h),
-                (screen.x, screen.y),
-            );
+            let (x, y) = self.placement(ctx, (w, h));
             ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
         }
         self.geom = None;
@@ -437,14 +445,10 @@ impl App {
                 return;
             }
             self.tray_rect = icon.or(self.tray_rect);
-            let ppp = ctx.pixels_per_point();
-            let screen = ctx
-                .input(|i| i.viewport().monitor_size)
-                .unwrap_or(egui::vec2(1920.0, 1080.0));
             let win = ctx
                 .input(|i| i.viewport().outer_rect)
                 .map_or(egui::vec2(DEFAULT_WINDOW.0, DEFAULT_WINDOW.1), |r| r.size());
-            let (x, y) = popup::position(self.anchor(ppp), (win.x, win.y), (screen.x, screen.y));
+            let (x, y) = self.placement(ctx, (win.x, win.y));
             ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
@@ -1436,6 +1440,32 @@ fn debug_screenshot(ctx: &egui::Context) {
         }
         std::process::exit(0);
     });
+}
+
+/// Screen area without the taskbar, in points; None where the OS is not asked (Linux).
+#[cfg(windows)]
+fn os_work_area(ppp: f32) -> Option<popup::Rect> {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETWORKAREA, SystemParametersInfoW};
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    // SAFETY: `r` is a valid RECT, which is what SPI_GETWORKAREA writes.
+    let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut r).cast(), 0) };
+    (ok != 0).then(|| popup::Rect {
+        x: r.left as f32 / ppp,
+        y: r.top as f32 / ppp,
+        w: (r.right - r.left) as f32 / ppp,
+        h: (r.bottom - r.top) as f32 / ppp,
+    })
+}
+
+#[cfg(not(windows))]
+fn os_work_area(_ppp: f32) -> Option<popup::Rect> {
+    None
 }
 
 /// Status dot color and hover text of one server card, same rules as `App::status_dot`.
