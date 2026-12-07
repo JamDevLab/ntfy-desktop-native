@@ -11,6 +11,7 @@ MSGS = [
                  {"action": "broadcast", "label": "Android only"}]},
     {"title": "Release notes", "message": "# v1.2\n**Bold**, *italic* and `code`\n- item one\n- item [link](https://example.com)\n![img](https://example.com/x.png)", "topic": "backups", "content_type": "text/markdown"},
     {"title": "Graph", "message": "CPU graph", "topic": "alerts", "attachment": {"name": "cpu.png", "url": "http://127.0.0.1:18080/img.png", "type": "image/png", "size": 4000}},
+    {"title": "Long: Jellyseerr request approved for The Lord of the Rings The Fellowship of the Ring Extended Edition", "message": "A very long message text that should wrap inside the card instead of running past the right edge of the window, with a link https://example.com/a/very/long/path/that/keeps/going/and/going/without/any/spaces/at/all?query=1 and more words after it.", "topic": "alerts"},
     {"message": "Low priority note without title", "priority": 2, "topic": "backups",
      "attachment": {"name": "backup.log", "url": "https://example.com/backup.log", "type": "text/plain", "size": 48213}},
 ]

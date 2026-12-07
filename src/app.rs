@@ -964,20 +964,33 @@ fn message_card(
     let stripe = theme::priority_color(msg.priority);
     let response = card(ui, dark, stripe, |ui| {
         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
-        ui.horizontal(|ui| {
-            let title = msg.title.as_deref().unwrap_or(&msg.topic);
-            let head = if emojis.is_empty() {
-                title.to_string()
-            } else {
-                format!("{emojis} {title}")
-            };
-            ui.label(RichText::new(head).strong().size(theme::TITLE_SIZE));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(
-                    RichText::new(format_time(msg.time))
-                        .size(theme::META_SIZE)
-                        .color(muted),
+        let title = msg.title.as_deref().unwrap_or(&msg.topic);
+        let head = if emojis.is_empty() {
+            title.to_string()
+        } else {
+            format!("{emojis} {title}")
+        };
+        let time = egui::WidgetText::from(
+            RichText::new(format_time(msg.time))
+                .size(theme::META_SIZE)
+                .color(muted),
+        )
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Extend),
+            f32::INFINITY,
+            egui::TextStyle::Body,
+        );
+        // Reserve the time's width first, so a long title wraps instead of widening the card.
+        let title_width = ui.available_width() - time.size().x - ui.spacing().item_spacing.x;
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui(egui::vec2(title_width, 0.0), |ui| {
+                ui.add(
+                    egui::Label::new(RichText::new(head).strong().size(theme::TITLE_SIZE)).wrap(),
                 );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                ui.label(time);
             });
         });
         if let Some(text) = &msg.message {
