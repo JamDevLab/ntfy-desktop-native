@@ -16,39 +16,62 @@
 
 Eine kleine Tray-App für [ntfy](https://ntfy.sh) unter Windows und Linux. Sie abonniert deine Topics auf ntfy.sh oder deinem eigenen Server, zeigt native Desktop-Benachrichtigungen und hält einen Verlauf im Chat-Stil. In Rust geschrieben, ohne Browser-Engine, daher deutlich schlanker als Electron-Clients.
 
-> **Stand:** frühe Entwicklung, noch kein Release.
+<p align="center">
+  <img src="docs/screenshots/de/messages-dark.png" width="300" alt="Nachrichtenliste, dunkel">
+  <img src="docs/screenshots/de/messages-light.png" width="300" alt="Nachrichtenliste, hell">
+  <img src="docs/screenshots/de/settings.png" width="300" alt="Einstellungen, Tab Benachrichtigungen">
+</p>
 
 ## Funktionen
 
-- **Native Benachrichtigungen**: Windows-Toasts und Linux-Desktop-Benachrichtigungen (D-Bus).
-- **Tray zuerst**: Schließen des Fensters lässt die App im Tray weiterlaufen.
-- **Stabile Verbindung**: verbindet sich mit Backoff neu und holt nach dem Standby verpasste Nachrichten nach.
-- **Benachrichtigungsregeln**: Mindest-Priorität, Bitte nicht stören, stumme Topics (Rechtsklick auf ein Topic) und Ruhezeiten.
+- **Native Benachrichtigungen**: Windows-Toasts und Linux-Desktop-Benachrichtigungen (D-Bus), mit Aktionsknöpfen.
+- **Tray zuerst**: Schließen des Fensters lässt die App im Tray weiterlaufen; `--minimized` startet versteckt, eine Option startet sie mit dem System.
+- **Stabile Verbindung**: verbindet sich mit Backoff neu und holt nach dem Standby verpasste Nachrichten nach; der Verlauf bleibt über Neustarts erhalten (letzte 500 Nachrichten).
+- **Benachrichtigungsregeln**: Mindest-Priorität, Bitte nicht stören (auch im Tray-Menü), stumme Topics (Rechtsklick auf ein Topic) und Ruhezeiten.
+- **Töne pro Priorität**: pro Priorität einen Systemton oder Stille wählen, oder eine eigene WAV-Datei.
 - **Anmeldung**: Zugriffstoken oder Benutzername und Passwort; Geheimnisse liegen im Passwort-Tresor des Systems (Windows-Anmeldeinformationsverwaltung, Secret Service unter Linux), nie in der Konfigurationsdatei.
-- **Fensterstil** (optional): normales Fenster, rahmenloses Popup direkt über dem Tray-Symbol (schließt sich beim Klick daneben) oder rahmenloses Fenster unten rechts angedockt (bleibt bis Esc oder Tray-Symbol).
-- **Nachrichten senden**: an jedes deiner Topics senden, über die Leiste unter der Nachrichtenliste.
-- **Mehrere Server**: ntfy.sh und eigene Server parallel, Topics filterbar.
-- **Farbige Emoji-Tags**: ntfy-Tags wie `warning` erscheinen als ⚠️, mit der Emoji-Schrift des Systems.
-- **Sichere Links**: Klick-URLs, Aktionen und Anhänge öffnen im Browser; nur `http`-, `https`- und `mailto`-Links werden geöffnet.
-- **Deutsch und Englisch**: folgt der Systemsprache oder lässt sich in den Einstellungen festlegen.
-- **Eigener App-Name**: Fenster, Tray-Tooltip und Toasts lassen sich in den Einstellungen umbenennen.
-- **Hell- und Dunkelmodus**: folgt dem System.
+- **Fensterstil**: normales Fenster, rahmenloses Popup direkt über dem Tray-Symbol (schließt sich beim Klick daneben) oder rahmenloses Fenster unten rechts angedockt.
+- **Nachrichten senden**: an jedes deiner Topics senden, über die Leiste unten, mit Titel, Priorität, Tags und Markdown.
+- **Mehrere Server**: ntfy.sh und eigene Server parallel; Topics anpinnen, umbenennen und stummschalten, Verlauf durchsuchen.
+- **Reiche Nachrichten**: farbige Emoji-Tags, Markdown, Prioritätsfarben, klickbare Links, Bildvorschau, Anhänge herunterladen sowie die Aktionen `view`, `http` und `copy`.
+- **Vorsicht bei dem, was Nachrichten auslösen können**: nur `http`-, `https`- und `mailto`-Links werden geöffnet; eine `http`-Aktion auf den eigenen Rechner oder das lokale Netz fragt vorher nach; Downloads bekommen sichere Namen, ein Größenlimit und unter Windows die Mark of the Web.
+- **Deutsch und Englisch**, Hell- und Dunkelmodus, eigener App-Name.
+
+## Einstellungen
+
+Die Einstellungen haben vier Tabs:
+
+- **Server**: Server (Adresse, optionaler Name, Anmeldung) und ihre Topics.
+- **Benachrichtigungen**: Bitte nicht stören, Mindest-Priorität, Ruhezeiten und Töne pro Priorität.
+- **Darstellung**: Fensterstil, Größen-Griff, Servername neben dem Topic zeigen, Bilder automatisch laden.
+- **Allgemein**: Sprache und App-Name, Prioritätsfarben, mit dem System starten, Update-Prüfung, Info.
 
 ## Datenschutz
 
 - Keine Werbung, kein Tracking, keine Analyse. Die App spricht nur mit den ntfy-Servern, die du einträgst.
+- Die einzige weitere Anfrage ist die optionale Update-Prüfung (Einstellungen → Allgemein, standardmäßig an): einmal am Tag fragt sie GitHub nach dem neuesten Release. Es wird nichts heruntergeladen oder installiert.
+- Einstellungen und Nachrichtenverlauf liegen in deinem Benutzerprofil (unter Linux nur für dich lesbar), Passwörter und Tokens im Passwort-Tresor des Systems.
 
 ## Schnellstart
 
-Noch kein Release. Unter [Entwicklung](#entwicklung) steht, wie du selbst baust.
+Lade das neueste Release von der [Release-Seite](https://github.com/JamDevLab/ntfy-desktop-native/releases/latest) und vergleiche es mit `SHA256SUMS.txt`.
 
-Unter Debian und Ubuntu installierst du, sobald es Releases gibt, das `.deb` von der Release-Seite:
+**Windows 11**
+
+- `ntfy-desktop-native-<Version>-windows-x64-setup.exe`: Installer für den aktuellen Benutzer, ohne Administratorrechte. Er legt einen Startmenü-Eintrag an, auf Wunsch eine Desktop-Verknüpfung, und bringt ein Deinstallationsprogramm mit. Einstellungen und Verlauf bleiben bei der Deinstallation erhalten.
+- `ntfy-desktop-native-<Version>-windows-x64-portable.zip`: an beliebiger Stelle entpacken und `ntfy-desktop-native.exe` starten.
+
+Die Programmdatei ist nicht code-signiert, deshalb zeigt Windows SmartScreen beim ersten Start eventuell „Der PC wurde durch Windows geschützt“. Wenn du dem Download vertraust (Prüfsumme und Build-Attestierung auf der Release-Seite helfen beim Prüfen), wähle **Weitere Informationen** und dann **Trotzdem ausführen**.
+
+**Debian und Ubuntu**
 
 ```sh
 sudo apt install ./ntfy-desktop-native-linux-x64.deb
 ```
 
-Das Paket selbst bauen: `cargo install cargo-deb && cargo deb` (die Datei landet in `target/debian/`).
+Es gibt auch eine einfache Linux-Binary, `ntfy-desktop-native-linux-x64`. Das Tray-Symbol braucht einen StatusNotifier-Host (KDE und die meisten Desktops; unter GNOME die AppIndicator-Erweiterung, die Ubuntu mitbringt).
+
+Danach öffnest du die Einstellungen, trägst Server und Topics ein und speicherst.
 
 ## Entwicklung
 
@@ -57,7 +80,10 @@ Voraussetzungen: Rust (stable). Unter Linux braucht das Tray-Symbol einen Status
 ```sh
 cargo test
 cargo build --release
+cargo install cargo-deb --locked && cargo deb   # .deb in target/debian/
 ```
+
+Screenshots und Social Preview werden erzeugt, nicht gezeichnet: `sh tools/make-screenshots.sh` (Debug-Build, Fake-Server mit Demo-Daten) und `node tools/make-social.mjs` (braucht Chrome). Das Installer-Skript für Windows ist `installer/ntfy-desktop-native.iss` (Inno Setup 6).
 
 ### Release erstellen
 
@@ -65,7 +91,7 @@ cargo build --release
 2. Den CHANGELOG-Eintrag datieren: `## [Unreleased]` wird zu `## [X.Y.Z] - JJJJ-MM-TT` in `CHANGELOG.de.md` (und `CHANGELOG.md`).
 3. Mit `Release X.Y.Z` committen, dann taggen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-Der Tag startet `.github/workflows/release.yml`, der die Binaries für Windows und Linux baut und das GitHub-Release mit Prüfsummen erstellt.
+Der Tag startet `.github/workflows/release.yml`, der den Windows-Installer und das Portable-Zip, die Linux-Binary und das `.deb` baut und das GitHub-Release mit Prüfsummen und Build-Attestierungen erstellt.
 
 ## Mitwirken
 
@@ -73,7 +99,7 @@ Issues und Pull Requests sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## KI-Unterstützung
 
-Dieses Projekt wurde mit Hilfe von KI-Werkzeugen (Claude von Anthropic) entwickelt. Der Maintainer hat die Anforderungen festgelegt, die Designentscheidungen getroffen und die Ergebnisse geprüft und getestet. Der Code ist durch automatische Tests abgedeckt, wurde aber nicht unabhängig geprüft.
+Dieses Projekt wurde mit Hilfe von KI-Werkzeugen (Claude von Anthropic) entwickelt. Der Maintainer hat die Anforderungen festgelegt, die Designentscheidungen getroffen und die Ergebnisse geprüft und getestet. Der Code ist durch automatische Tests (`cargo test`) abgedeckt, wurde aber nicht unabhängig geprüft.
 
 ## Lizenz
 

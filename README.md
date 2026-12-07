@@ -16,39 +16,62 @@
 
 A small tray app for [ntfy](https://ntfy.sh) on Windows and Linux. It subscribes to your topics on ntfy.sh or your own server, shows native desktop notifications and keeps a chat-style history. Written in Rust without a browser engine, so it stays light compared to Electron-based clients.
 
-> **Status:** early development, no release yet.
+<p align="center">
+  <img src="docs/screenshots/en/messages-dark.png" width="300" alt="Message list, dark">
+  <img src="docs/screenshots/en/messages-light.png" width="300" alt="Message list, light">
+  <img src="docs/screenshots/en/settings.png" width="300" alt="Settings, Notifications tab">
+</p>
 
 ## Features
 
-- **Native notifications**: Windows toasts and Linux desktop notifications (D-Bus).
-- **Tray first**: closing the window keeps it running in the tray.
-- **Reliable stream**: reconnects with backoff and fetches missed messages after standby.
-- **Notification rules**: minimum priority, do not disturb, muted topics (right-click a topic) and quiet hours.
+- **Native notifications**: Windows toasts and Linux desktop notifications (D-Bus), with action buttons.
+- **Tray first**: closing the window keeps it running in the tray; `--minimized` starts hidden, and an option starts it with the system.
+- **Reliable stream**: reconnects with backoff and fetches missed messages after standby; the history survives restarts (last 500 messages).
+- **Notification rules**: minimum priority, do not disturb (also in the tray menu), muted topics (right-click a topic) and quiet hours.
+- **Sounds per priority**: pick a system sound or silence for each priority, or your own WAV file.
 - **Login**: access token or username and password; secrets are kept in the system credential store (Windows Credential Manager, Secret Service on Linux), never in the config file.
-- **Window style** (optional): a normal window, a borderless popup right above the tray icon that hides when you click elsewhere, or a borderless window docked at the bottom right that stays until Esc or the tray icon.
-- **Send messages**: publish to any of your topics from the bottom bar of the message list.
-- **Multiple servers**: ntfy.sh and self-hosted servers side by side, topics filterable.
-- **Emoji tags in color**: ntfy tags like `warning` show as ⚠️, using the system emoji font.
-- **Safe links**: click URLs, actions and attachments open in the browser; only `http`, `https` and `mailto` links are opened.
-- **English and German**: follows the system language or set it in Settings.
-- **Your own app name**: rename the window, tray tooltip and toasts in Settings.
-- **Light and dark mode**: follows the system.
+- **Window style**: a normal window, a borderless popup above the tray icon that hides when you click elsewhere, or a borderless window docked at the bottom right.
+- **Send messages**: publish to any of your topics from the bottom bar, with title, priority, tags and Markdown.
+- **Multiple servers**: ntfy.sh and self-hosted servers side by side; pin, rename and mute topics, search the history.
+- **Rich messages**: color emoji tags, Markdown, priority colors, clickable links, image previews, attachment downloads and `view`, `http` and `copy` actions.
+- **Careful with what messages can do**: only `http`, `https` and `mailto` links open; an `http` action aimed at your own computer or network asks first; downloads get safe names, a size cap and the Windows Mark of the Web.
+- **English and German**, light and dark mode, your own app name.
+
+## Settings
+
+Settings has four tabs:
+
+- **Server**: servers (address, optional name, login) and their topics.
+- **Notifications**: do not disturb, minimum priority, quiet hours and sounds per priority.
+- **Appearance**: window style, resize handle, show the server name next to the topic, load images automatically.
+- **General**: language and app name, priority colors, start with the system, update check, about.
 
 ## Privacy
 
 - No ads, no tracking, no analytics. The app only talks to the ntfy servers you configure.
+- The only other request is the optional update check (Settings → General, on by default): once a day it asks GitHub for the latest release. Nothing is downloaded or installed.
+- Settings and message history are stored in your user profile (owner-only permissions on Linux), passwords and tokens in the system credential store.
 
 ## Quick start
 
-There is no release yet. See [Development](#development) to build it yourself.
+Download the latest release from the [releases page](https://github.com/JamDevLab/ntfy-desktop-native/releases/latest) and compare it with `SHA256SUMS.txt`.
 
-On Debian and Ubuntu, once releases exist, install the `.deb` from the release page:
+**Windows 11**
+
+- `ntfy-desktop-native-<version>-windows-x64-setup.exe`: installer for the current user, no admin rights needed. It adds a Start menu entry, optionally a desktop shortcut, and an uninstaller. Your settings and history stay when you uninstall.
+- `ntfy-desktop-native-<version>-windows-x64-portable.zip`: unpack anywhere and run `ntfy-desktop-native.exe`.
+
+The executable is not code-signed, so Windows SmartScreen may show "Windows protected your PC" on the first start. If you trust the download (the checksum and the build attestation on the release page let you check it), choose **More info**, then **Run anyway**.
+
+**Debian and Ubuntu**
 
 ```sh
 sudo apt install ./ntfy-desktop-native-linux-x64.deb
 ```
 
-To build the package yourself: `cargo install cargo-deb && cargo deb` (the file lands in `target/debian/`).
+There is also a plain Linux binary, `ntfy-desktop-native-linux-x64`. The tray icon needs a StatusNotifier host (KDE and most desktops; on GNOME the AppIndicator extension, which Ubuntu ships).
+
+Then open Settings, add your server and topics, and save.
 
 ## Development
 
@@ -57,7 +80,10 @@ Requirements: Rust (stable). On Linux the tray icon needs a StatusNotifier host 
 ```sh
 cargo test
 cargo build --release
+cargo install cargo-deb --locked && cargo deb   # .deb in target/debian/
 ```
+
+Screenshots and the social preview are generated, not drawn: `sh tools/make-screenshots.sh` (debug build, fake server with demo data) and `node tools/make-social.mjs` (needs Chrome). The Windows installer script is `installer/ntfy-desktop-native.iss` (Inno Setup 6).
 
 ### Releasing
 
@@ -65,7 +91,7 @@ cargo build --release
 2. Date the CHANGELOG entry: `## [Unreleased]` becomes `## [X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md` (and `CHANGELOG.de.md`).
 3. Commit `Release X.Y.Z`, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-The tag starts `.github/workflows/release.yml`, which builds the Windows and Linux binaries and creates the GitHub release with checksums.
+The tag starts `.github/workflows/release.yml`, which builds the Windows installer and portable zip, the Linux binary and the `.deb`, and creates the GitHub release with checksums and build attestations.
 
 ## Contributing
 
@@ -73,7 +99,7 @@ Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md) and
 
 ## AI assistance
 
-This project was developed with the help of AI tools (Claude by Anthropic). The maintainer set the requirements, made the design decisions and reviewed and tested the results. The code is covered by automated tests but has not been independently audited.
+This project was developed with the help of AI tools (Claude by Anthropic). The maintainer set the requirements, made the design decisions and reviewed and tested the results. The code is covered by automated tests (`cargo test`) but has not been independently audited.
 
 ## License
 
