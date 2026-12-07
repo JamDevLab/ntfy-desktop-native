@@ -599,6 +599,8 @@ impl eframe::App for App {
             self.resize_grip(ui.ctx());
         }
         egui::Panel::top("top").show(ui, |ui| {
+            // No extra spacing around the row: the panel's symmetric margin keeps the dot equally
+            // far from the top edge and the separator line; the right inset is matched below.
             ui.horizontal(|ui| {
                 let label = if self.unread > 0 {
                     format!("{} ({})", t.messages, self.unread)
@@ -623,7 +625,6 @@ impl eframe::App for App {
                     self.status_dot(ui);
                 });
             });
-            ui.add_space(theme::GAP / 2.0);
         });
         match self.tab {
             Tab::Settings => {
