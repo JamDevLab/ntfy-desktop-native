@@ -1291,7 +1291,8 @@ impl App {
                                         } else {
                                             icon::CHEVRON_RIGHT
                                         };
-                                        ui.label(caret);
+                                        // Not selectable: selectable labels take the click.
+                                        ui.add(egui::Label::new(caret).selectable(false));
                                         let (dot, _) = ui.allocate_exact_size(
                                             egui::Vec2::splat(theme::STATUS_DOT),
                                             egui::Sense::hover(),
@@ -1301,7 +1302,10 @@ impl App {
                                             theme::STATUS_DOT / 2.0,
                                             color,
                                         );
-                                        ui.strong(&name);
+                                        ui.add(
+                                            egui::Label::new(RichText::new(&name).strong())
+                                                .selectable(false),
+                                        );
                                     });
                                 },
                             );
