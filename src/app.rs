@@ -733,19 +733,30 @@ impl App {
                     sp.interact_size.y = theme::CHIP_HEIGHT;
                     sp.item_spacing = egui::vec2(theme::CHIP_GAP, theme::CHIP_GAP);
                     let chip = |text: String| RichText::new(text).size(theme::CHIP_SIZE);
+                    // Hover is painted by `hover_fade` so it can fade; the menu inside keeps egui's.
+                    let menu_hover = ui.visuals().widgets.hovered;
+                    let hover_fill = menu_hover.weak_bg_fill;
+                    let hovered = &mut ui.visuals_mut().widgets.hovered;
+                    hovered.weak_bg_fill = egui::Color32::TRANSPARENT;
+                    hovered.bg_stroke = egui::Stroke::NONE;
+                    hovered.expansion = 0.0;
                     if !topics.is_empty() {
-                        ui.selectable_value(
-                            &mut self.topic_filter,
-                            None,
-                            chip(t.all_topics.into()),
-                        );
+                        hover_fade(ui, hover_fill, |ui| {
+                            ui.selectable_value(
+                                &mut self.topic_filter,
+                                None,
+                                chip(t.all_topics.into()),
+                            )
+                        });
                         for (i, topic) in shown.iter().enumerate() {
                             let muted = muted_topics.iter().any(|m| m == topic);
                             let selected = self.topic_filter.as_deref() == Some(topic);
-                            let resp = ui.add(
-                                egui::Button::selectable(selected, chip(label_of(topic)))
-                                    .sense(egui::Sense::click_and_drag()),
-                            );
+                            let resp = hover_fade(ui, hover_fill, |ui| {
+                                ui.add(
+                                    egui::Button::selectable(selected, chip(label_of(topic)))
+                                        .sense(egui::Sense::click_and_drag()),
+                                )
+                            });
                             if resp.clicked() {
                                 self.topic_filter = Some(topic.clone());
                             }
@@ -799,44 +810,53 @@ impl App {
                             if hidden.is_some() {
                                 text = text.color(theme::ACCENT).strong();
                             }
-                            ui.menu_button(text, |ui| {
-                                ui.spacing_mut().item_spacing = egui::vec2(theme::GAP / 2.0, 2.0);
-                                ui.spacing_mut().button_padding = theme::BUTTON_PAD;
-                                ui.spacing_mut().interact_size.y = theme::CONTROL_HEIGHT;
-                                egui::ScrollArea::vertical()
-                                    .max_height(theme::MENU_MAX_HEIGHT)
-                                    .show(ui, |ui| {
-                                        for topic in &more {
-                                            ui.horizontal(|ui| {
-                                                let selected =
-                                                    self.topic_filter.as_ref() == Some(topic);
-                                                let size = egui::vec2(
-                                                    theme::MENU_WIDTH
-                                                        - theme::CONTROL_HEIGHT
-                                                        - ui.spacing().item_spacing.x,
-                                                    theme::CONTROL_HEIGHT,
-                                                );
-                                                if ui
-                                                    .add(
-                                                        egui::Button::selectable(
-                                                            selected,
-                                                            (label_of(topic), egui::Atom::grow()),
+                            hover_fade(ui, hover_fill, |ui| {
+                                ui.menu_button(text, |ui| {
+                                    ui.visuals_mut().widgets.hovered = menu_hover;
+                                    ui.spacing_mut().item_spacing =
+                                        egui::vec2(theme::GAP / 2.0, 2.0);
+                                    ui.spacing_mut().button_padding = theme::BUTTON_PAD;
+                                    ui.spacing_mut().interact_size.y = theme::CONTROL_HEIGHT;
+                                    egui::ScrollArea::vertical()
+                                        .max_height(theme::MENU_MAX_HEIGHT)
+                                        .show(ui, |ui| {
+                                            for topic in &more {
+                                                ui.horizontal(|ui| {
+                                                    let selected =
+                                                        self.topic_filter.as_ref() == Some(topic);
+                                                    let size = egui::vec2(
+                                                        theme::MENU_WIDTH
+                                                            - theme::CONTROL_HEIGHT
+                                                            - ui.spacing().item_spacing.x,
+                                                        theme::CONTROL_HEIGHT,
+                                                    );
+                                                    if ui
+                                                        .add(
+                                                            egui::Button::selectable(
+                                                                selected,
+                                                                (
+                                                                    label_of(topic),
+                                                                    egui::Atom::grow(),
+                                                                ),
+                                                            )
+                                                            .min_size(size),
                                                         )
-                                                        .min_size(size),
-                                                    )
-                                                    .clicked()
-                                                {
-                                                    self.topic_filter = Some(topic.clone());
-                                                    ui.close();
-                                                }
-                                                if icon_button(ui, icon::PUSH_PIN, t.pin).clicked()
-                                                {
-                                                    edit(PinOp::Pin(topic));
-                                                    ui.close();
-                                                }
-                                            });
-                                        }
-                                    });
+                                                        .clicked()
+                                                    {
+                                                        self.topic_filter = Some(topic.clone());
+                                                        ui.close();
+                                                    }
+                                                    if icon_button(ui, icon::PUSH_PIN, t.pin)
+                                                        .clicked()
+                                                    {
+                                                        edit(PinOp::Pin(topic));
+                                                        ui.close();
+                                                    }
+                                                });
+                                            }
+                                        });
+                                })
+                                .response
                             });
                         }
                     }
@@ -1660,6 +1680,29 @@ fn reveal(
     );
     child.set_clip_rect(rect.intersect(ui.clip_rect()));
     add(&mut child);
+}
+
+/// Runs `add` (a chip) and paints a hover background behind it that fades with `ANIM_HOVER`;
+/// the widget itself must have no hover fill of its own (see the visuals set by the caller).
+fn hover_fade(
+    ui: &mut egui::Ui,
+    fill: egui::Color32,
+    add: impl FnOnce(&mut egui::Ui) -> egui::Response,
+) -> egui::Response {
+    let slot = ui.painter().add(egui::Shape::Noop);
+    let resp = add(ui);
+    let t =
+        ui.ctx()
+            .animate_bool_with_time(resp.id.with("hover"), resp.hovered(), theme::ANIM_HOVER);
+    ui.painter().set(
+        slot,
+        egui::epaint::RectShape::filled(
+            resp.rect,
+            egui::CornerRadius::same(theme::CONTROL_RADIUS),
+            fill.gamma_multiply(t),
+        ),
+    );
+    resp
 }
 
 /// Frameless icon-only button: tooltip for sighted users, the same text as accessible label.
