@@ -12,6 +12,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Subscriptions to several ntfy servers and topics, with reconnect and catch-up after standby.
 - Notification rules: minimum priority, do not disturb (also in the tray menu), quiet hours.
 - Message list with color emoji tags, priority, links, actions and attachments; light and dark mode.
+- Message cards are tighter: less padding, 4 px between cards and rows.
 - English and German interface.
 - Login with access token or username and password, stored in the system credential store.
 - Resize handle setting (off by default) for the borderless window styles; it takes its own corner so content never sits under it. "Reset size" restores the default size at once and forgets the saved geometry.

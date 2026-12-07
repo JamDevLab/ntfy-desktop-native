@@ -24,8 +24,9 @@ pub const CONTROL_RADIUS: u8 = 4;
 pub const GAP: f32 = 8.0;
 /// Space between rows inside a message card, and between cards.
 pub const ROW_GAP: f32 = 4.0;
-pub const CARD_GAP: f32 = 8.0;
-pub const CARD_PAD: i8 = 12;
+pub const CARD_GAP: f32 = 4.0;
+/// Horizontal room keeps text clear of the priority stripe; vertical is tight.
+pub const CARD_PAD: Margin = Margin::symmetric(12, 8);
 /// Chips, buttons and inputs share this height.
 pub const CONTROL_HEIGHT: f32 = 28.0;
 /// Topic filter chips: tighter than buttons so a row of them stays low.
@@ -127,7 +128,7 @@ pub fn apply(ctx: &egui::Context) {
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(GAP, GAP);
         s.spacing.button_padding = BUTTON_PAD;
-        s.spacing.window_margin = Margin::same(CARD_PAD);
+        s.spacing.window_margin = CARD_PAD;
         s.spacing.interact_size.y = CONTROL_HEIGHT;
         // Nothing below Caption (12): egui's default Small is 9.
         for (style, size) in [

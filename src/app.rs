@@ -1654,6 +1654,8 @@ fn message_card(
     let stripe = theme::priority_color(msg.priority);
     let response = card(ui, dark, stripe, |ui| {
         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+        // Rows are as tall as their text, not the 28 px of a control.
+        ui.spacing_mut().interact_size.y = 0.0;
         let title = msg.title.as_deref().unwrap_or(&msg.topic);
         let head = if emojis.is_empty() {
             title.to_string()
