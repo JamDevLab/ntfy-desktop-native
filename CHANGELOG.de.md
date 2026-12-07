@@ -8,6 +8,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Neu
 
+- Prioritätsfarben: jede Priorität außer „normal“ bekommt einen farbigen Streifen und ein Etikett, dringende Karten einen leichten Rotton; die Farben lassen sich unter Einstellungen → Allgemein ändern.
 - Tray-App mit nativen Benachrichtigungen unter Windows und Linux; Schließen lässt sie im Tray, `--minimized` startet versteckt.
 - Abos auf mehreren ntfy-Servern und Topics, mit Neuverbindung und Nachholen nach dem Standby.
 - Benachrichtigungsregeln: Mindest-Priorität, Bitte nicht stören (auch im Tray-Menü), Ruhezeiten.

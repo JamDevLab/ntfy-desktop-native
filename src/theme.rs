@@ -15,8 +15,17 @@ pub const ON_ACCENT: Color32 = Color32::WHITE;
 pub const BODY_SIZE: f32 = 14.0;
 pub const HEADING_SIZE: f32 = 18.0;
 pub const BAD: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
-pub const URGENT: Color32 = Color32::from_rgb(0xd1, 0x3b, 0x3b);
-pub const HIGH: Color32 = Color32::from_rgb(0xe0, 0x8a, 0x1e);
+/// Default marker colors for priorities 1-5; "normal" (3) has none.
+pub const PRIORITY_COLORS: [Option<Color32>; 5] = [
+    Some(Color32::from_rgb(0x8a, 0x8f, 0x94)),
+    Some(Color32::from_rgb(0x3b, 0x82, 0xc4)),
+    None,
+    Some(Color32::from_rgb(0xe0, 0x8a, 0x1e)),
+    Some(Color32::from_rgb(0xd1, 0x3b, 0x3b)),
+];
+/// Background tint of urgent cards and priority badges (share of the marker color).
+pub const URGENT_TINT: f32 = 0.08;
+pub const BADGE_TINT: f32 = 0.22;
 
 /// One radius for cards and one for everything inside them (chips, buttons, inputs).
 pub const CARD_RADIUS: u8 = 8;
@@ -153,12 +162,15 @@ pub fn apply(ctx: &egui::Context) {
     });
 }
 
-pub fn priority_color(p: u8) -> Option<Color32> {
-    match p {
-        5 => Some(URGENT),
-        4 => Some(HIGH),
-        _ => None,
-    }
+/// Marker color for a priority; `custom` is the user's list from the config (index = priority - 1).
+pub fn priority_color(p: u8, custom: &[String]) -> Option<Color32> {
+    let i = usize::from(p.clamp(1, 5) - 1);
+    PRIORITY_COLORS[i]?;
+    custom
+        .get(i)
+        .and_then(|h| ntfy_desktop_native::config::parse_hex(h))
+        .map(|[r, g, b]| Color32::from_rgb(r, g, b))
+        .or(PRIORITY_COLORS[i])
 }
 
 /// Phosphor icon font (bundled, regular weight) plus color emoji from the system font, so no

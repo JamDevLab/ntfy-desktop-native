@@ -897,11 +897,13 @@ impl App {
         }
         let mut label_change = None;
         if let Some((topic, text)) = &mut self.renaming {
-            let resp = ui.add(
-                input(text)
-                    .hint_text(format!("{topic}: {}", t.rename_hint))
-                    .desired_width(f32::INFINITY),
-            );
+            let resp = ui
+                .add(
+                    input(text)
+                        .hint_text(format!("{topic}: {}", t.rename_hint))
+                        .desired_width(f32::INFINITY),
+                )
+                .on_hover_text(t.rename_help);
             let (esc, enter) = ui.input(|i| {
                 (
                     i.key_pressed(egui::Key::Escape),
@@ -1013,18 +1015,7 @@ impl App {
                                 ui.ctx().request_repaint();
                             }
                         }
-                        message_card(
-                            ui,
-                            entry,
-                            self.cfg
-                                .topic_labels
-                                .get(&entry.msg.topic)
-                                .map(String::as_str),
-                            &self.previews,
-                            t,
-                            dark,
-                            &mut del,
-                        )
+                        message_card(ui, entry, &self.cfg, &self.previews, t, dark, &mut del)
                     });
                     fire = card.inner.or(fire.take());
                     if del {
@@ -1294,6 +1285,31 @@ impl App {
                     ui.checkbox(&mut d.cfg.resize_handle, t.resize_handle)
                         .on_hover_text(t.resize_handle_hint);
                     ui.checkbox(&mut d.cfg.autostart, t.autostart);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(t.priority_colors);
+                        for p in [1u8, 2, 4, 5] {
+                            let i = usize::from(p - 1);
+                            let Some(mut c) = theme::priority_color(p, &d.cfg.priority_colors)
+                            else {
+                                continue;
+                            };
+                            if ui
+                                .color_edit_button_srgba(&mut c)
+                                .on_hover_text(t.priorities[i])
+                                .changed()
+                            {
+                                d.cfg.priority_colors.resize(5, String::new());
+                                d.cfg.priority_colors[i] =
+                                    ntfy_desktop_native::config::to_hex([c.r(), c.g(), c.b()]);
+                            }
+                        }
+                        if !d.cfg.priority_colors.is_empty()
+                            && icon_button(ui, icon::ARROW_COUNTER_CLOCKWISE, t.default_colors)
+                                .clicked()
+                        {
+                            d.cfg.priority_colors.clear();
+                        }
+                    });
                     if ui.button(t.reset_size).clicked() {
                         reset_size = true;
                     }
@@ -1784,18 +1800,21 @@ fn input(text: &mut String) -> egui::TextEdit<'_> {
         .align(egui::Align2::LEFT_CENTER)
 }
 
-/// A framed card; `stripe` paints a thin accent bar on its left edge.
+/// A framed card; `stripe` paints a thin accent bar on its left edge and tints the background
+/// by the given share of its color (0 for none).
 fn card(
     ui: &mut egui::Ui,
     dark: bool,
-    stripe: Option<egui::Color32>,
+    stripe: Option<(egui::Color32, f32)>,
     add: impl FnOnce(&mut egui::Ui),
 ) -> egui::Response {
+    let fill = theme::card_fill(dark);
+    let fill = stripe.map_or(fill, |(c, share)| fill.lerp_to_gamma(c, share));
     // The click sense is registered before the content, so buttons inside still win;
     // it lets the caller attach a context menu to the whole card.
     let frame = ui.scope_builder(egui::UiBuilder::new().sense(egui::Sense::click()), |ui| {
         egui::Frame::new()
-            .fill(theme::card_fill(dark))
+            .fill(fill)
             .corner_radius(theme::CARD_RADIUS)
             .inner_margin(theme::CARD_PAD)
             .stroke(theme::card_stroke(dark))
@@ -1804,7 +1823,7 @@ fn card(
                 add(ui);
             })
     });
-    if let Some(color) = stripe {
+    if let Some((color, _)) = stripe {
         // Inset by the corner radius so the bar sits on the straight part of the edge.
         let r = frame.inner.response.rect;
         let inset = f32::from(theme::CARD_RADIUS);
@@ -1822,7 +1841,7 @@ fn card(
 fn message_card(
     ui: &mut egui::Ui,
     entry: &Entry,
-    label: Option<&str>,
+    cfg: &Config,
     previews: &HashMap<String, Preview>,
     t: &Strings,
     dark: bool,
@@ -1832,8 +1851,14 @@ fn message_card(
     let mut fire = None;
     let (emojis, plain_tags) = split_tags(&msg.tags);
     let muted = theme::muted(dark);
-    let stripe = theme::priority_color(msg.priority);
-    let response = card(ui, dark, stripe, |ui| {
+    let label = cfg.topic_labels.get(&msg.topic).map(String::as_str);
+    let marker = theme::priority_color(msg.priority, &cfg.priority_colors);
+    let tint = if msg.priority == 5 {
+        theme::URGENT_TINT
+    } else {
+        0.0
+    };
+    let response = card(ui, dark, marker.map(|c| (c, tint)), |ui| {
         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
         // Rows are as tall as their text, not the 28 px of a control.
         ui.spacing_mut().interact_size.y = 0.0;
@@ -1879,15 +1904,16 @@ fn message_card(
                     .size(theme::META_SIZE)
                     .color(muted),
             );
-            if msg.priority != 3 {
+            if let Some(color) = marker {
+                // A tinted badge: any user color stays readable, the text keeps the text color.
                 let label = t.priorities[usize::from(msg.priority.clamp(1, 5) - 1)];
-                let color = theme::priority_color(msg.priority).unwrap_or(muted);
-                ui.label(
-                    RichText::new(label)
-                        .size(theme::META_SIZE)
-                        .strong()
-                        .color(color),
-                );
+                egui::Frame::new()
+                    .fill(theme::card_fill(dark).lerp_to_gamma(color, theme::BADGE_TINT))
+                    .corner_radius(theme::CONTROL_RADIUS)
+                    .inner_margin(egui::Margin::symmetric(4, 0))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(label).size(theme::META_SIZE).strong());
+                    });
             }
             for tag in plain_tags {
                 ui.label(RichText::new(tag).size(theme::META_SIZE).color(muted));

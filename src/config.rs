@@ -32,6 +32,8 @@ pub struct Config {
     pub window: Option<WindowGeom>,
     /// Last size of the popup (its position follows the tray icon, so x and y stay empty).
     pub popup_window: Option<WindowGeom>,
+    /// Card marker color per priority 1-5 as "#rrggbb"; empty or invalid entries use the default.
+    pub priority_colors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +136,7 @@ impl Default for Config {
             topic_labels: BTreeMap::new(),
             window: None,
             popup_window: None,
+            priority_colors: Vec::new(),
         }
     }
 }
@@ -253,6 +256,20 @@ impl Config {
         std::fs::write(&tmp, text)?;
         std::fs::rename(tmp, path)
     }
+}
+
+/// Parses "#rrggbb" (the "#" is optional).
+pub fn parse_hex(s: &str) -> Option<[u8; 3]> {
+    let h = s.trim().trim_start_matches('#');
+    if h.len() != 6 || !h.is_ascii() {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    Some([byte(0)?, byte(2)?, byte(4)?])
+}
+
+pub fn to_hex([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
 }
 
 #[cfg(test)]
@@ -478,5 +495,15 @@ mod tests {
         std::fs::write(&path, "servers = 5").unwrap();
         assert!(Config::load(&path).is_err());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn hex_colors_round_trip() {
+        assert_eq!(parse_hex("#2f7d6d"), Some([0x2f, 0x7d, 0x6d]));
+        assert_eq!(parse_hex(" D13B3B "), Some([0xd1, 0x3b, 0x3b]));
+        assert_eq!(to_hex([0x2f, 0x7d, 0x6d]), "#2f7d6d");
+        for bad in ["", "#12345", "#1234567", "#gggggg", "#ä1234"] {
+            assert_eq!(parse_hex(bad), None, "{bad}");
+        }
     }
 }

@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Priority colors: every priority except "default" gets a colored stripe and badge, urgent cards a light red tint; the colors can be changed under Settings → General.
 - Tray app with native notifications on Windows and Linux; closing the window keeps it in the tray, `--minimized` starts hidden.
 - Subscriptions to several ntfy servers and topics, with reconnect and catch-up after standby.
 - Notification rules: minimum priority, do not disturb (also in the tray menu), quiet hours.
