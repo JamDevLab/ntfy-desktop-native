@@ -1,4 +1,3 @@
-<!-- Template from the playbook. Replace all placeholders in double curly braces. Source: GutKeeper. -->
 # Security Policy
 
 **Supported:** only the latest release ([Releases](https://github.com/JamDevLab/ntfy-desktop-native/releases)). Please update first.
@@ -10,6 +9,8 @@
 - relevant settings; no real personal data, passwords or tokens
 
 Hobby project: I try to reply within about 7 days, with no guaranteed deadlines.
+
+**In scope, for example:** a message from a server that makes the app open a program or file, send a request you did not ask for, write outside the Downloads folder, or leak your login to another host.
 
 **Out of scope:** vulnerabilities in the ntfy server itself (report those to the ntfy project), and anyone with access to your user account reading the local config and message cache.
 
@@ -26,5 +27,7 @@ Hobby project: I try to reply within about 7 days, with no guaranteed deadlines.
 - relevante Einstellungen; keine echten persönlichen Daten, Passwörter oder Tokens
 
 Hobbyprojekt: Antwort nach Möglichkeit innerhalb von etwa 7 Tagen, keine garantierten Fristen.
+
+**Im Geltungsbereich, zum Beispiel:** eine Nachricht von einem Server, die die App dazu bringt, ein Programm oder eine Datei zu öffnen, eine nicht gewollte Anfrage zu senden, außerhalb des Ordners Downloads zu schreiben oder deine Anmeldung an einen anderen Host zu schicken.
 
 **Nicht im Geltungsbereich:** Lücken im ntfy-Server selbst (bitte beim ntfy-Projekt melden) sowie Personen mit Zugriff auf dein Benutzerkonto, die die lokale Konfiguration und den Nachrichten-Cache lesen.

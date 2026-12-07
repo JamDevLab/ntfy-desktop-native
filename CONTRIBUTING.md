@@ -1,4 +1,3 @@
-<!-- Template from the playbook. Replace all placeholders in double curly braces. Source: Bona Nox. -->
 # Contributing / Mitwirken
 
 **English** · [Deutsch](#deutsch)
@@ -11,9 +10,10 @@ Thanks for helping out! For larger changes, please open an issue first so we can
 
 - Requirements and build commands: see [Building](README.md#development).
 - Keep it small: please don't add libraries unless there is a strong reason.
-- Run `cargo test` before opening a pull request. Core logic gets a unit test.
+- Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` before opening a pull request (CI checks all three). Core logic gets a unit test.
+- Messages from a server are untrusted input: anything that opens a link, sends a request or writes a file needs a check and a test.
 - UI strings: add every new text to `src/i18n.rs` (English and German).
-- If your change affects the look, update the screenshots (see the README, section Development).
+- If your change affects the look, update the screenshots (`sh tools/make-screenshots.sh`, see the README, section Development).
 - Add changes to `CHANGELOG.md` (English) and `CHANGELOG.de.md` (German).
 
 ### Contributor license agreement (CLA)
@@ -37,9 +37,10 @@ Danke, dass du mithelfen möchtest! Bitte öffne bei größeren Änderungen zuer
 
 - Voraussetzungen und Build-Befehle: siehe [Bauen](README.de.md#entwicklung).
 - Klein halten: bitte keine Bibliotheken hinzufügen, außer es gibt einen guten Grund.
-- Vor dem Pull Request `cargo test` ausführen. Kernlogik bekommt einen Unit-Test.
+- Vor dem Pull Request `cargo fmt`, `cargo clippy --all-targets -- -D warnings` und `cargo test` ausführen (die CI prüft alle drei). Kernlogik bekommt einen Unit-Test.
+- Nachrichten vom Server sind nicht vertrauenswürdig: was einen Link öffnet, eine Anfrage sendet oder eine Datei schreibt, braucht eine Prüfung und einen Test.
 - Oberflächentexte: jeden neuen Text in `src/i18n.rs` eintragen (Englisch und Deutsch).
-- Wenn sich das Aussehen ändert, die Screenshots neu erzeugen (siehe README, Abschnitt Entwicklung).
+- Wenn sich das Aussehen ändert, die Screenshots neu erzeugen (`sh tools/make-screenshots.sh`, siehe README, Abschnitt Entwicklung).
 - Änderungen in `CHANGELOG.md` (Englisch) und `CHANGELOG.de.md` (Deutsch) eintragen.
 
 ### Beitragsvereinbarung (CLA)

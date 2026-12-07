@@ -44,4 +44,4 @@ Motion explains a change, it never decorates. Durations are tokens: `ANIM_HOVER`
 
 ## Checking a change
 
-Take screenshots of the messages list and every settings tab in light and dark (see `CLAUDE.md`), check that the send bar row stays put when the options open, confirm the settings tabs do not scroll, and check the gear's red badge with an unreachable second server.
+Take screenshots of the messages list and every settings tab in light and dark (`tools/make-screenshots.sh` for the README set, the hook in `CLAUDE.md` for single views), check that the send bar row stays put when the options open, confirm the settings tabs do not scroll, and check the gear's red badge with an unreachable second server.
