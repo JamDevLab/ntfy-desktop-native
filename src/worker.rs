@@ -9,6 +9,7 @@ use ntfy_desktop_native::ntfy::{
     retry_delay,
 };
 use ntfy_desktop_native::preview;
+use ntfy_desktop_native::sound;
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -63,6 +64,8 @@ pub enum UiCommand {
     Http(Action),
     /// Download and decode an image attachment; `server` is the base URL it came from.
     FetchImage { server: String, url: String },
+    /// Show a test toast of this priority with this sound (settings preview).
+    TestSound { priority: u8, sound: String },
 }
 
 /// (topic, text) of messages we sent and have not seen come back yet: no toast for those.
@@ -199,6 +202,9 @@ async fn run(
                 Some(UiCommand::FetchImage { server, url }) => {
                     let server = cfg.servers.iter().find(|s| s.url.trim() == server).cloned();
                     tokio::spawn(fetch_image(server, url, client.clone(), ui.clone()));
+                }
+                Some(UiCommand::TestSound { priority, sound }) => {
+                    show_toast(&test_message(priority), ui.clone(), &sound);
                 }
                 None => return, // UI closed
             }
@@ -411,7 +417,8 @@ async fn stream_once(
         for msg in lines.push(&chunk) {
             *since = Some(msg.id.clone());
             if !take_sent(&ui.sent, &msg) && should_notify(&msg, notify, local_minutes()) {
-                show_toast(&msg, ui.clone());
+                let sound = sound::sound_for(&notify.sounds, msg.priority, cfg!(windows));
+                show_toast(&msg, ui.clone(), sound);
             }
             ui.send(WorkerEvent::Message {
                 server: server.to_string(),
@@ -428,7 +435,7 @@ fn local_minutes() -> u16 {
 }
 
 /// Shows a native notification; a thread waits for the click so the worker never blocks.
-fn show_toast(msg: &Message, ui: Ui) {
+fn show_toast(msg: &Message, ui: Ui, sound: &str) {
     let (emojis, _) = split_tags(&msg.tags);
     let title = msg.title.as_deref().unwrap_or(&msg.topic);
     let summary = if emojis.is_empty() {
@@ -439,6 +446,7 @@ fn show_toast(msg: &Message, ui: Ui) {
     #[cfg(not(windows))]
     let app_name = ui.app_name.clone(); // Windows takes the name from the registered AUMID
     let priority = msg.priority;
+    let sound = sound.to_string();
     let body = msg.message.clone().unwrap_or_default();
     // Toasts cannot render markdown.
     let body = if msg.content_type.as_deref() == Some("text/markdown") {
@@ -455,8 +463,10 @@ fn show_toast(msg: &Message, ui: Ui) {
         let mut toast = Toast::new(crate::winapp::AUMID)
             .title(&summary)
             .text1(&body)
-            // Min priority stays silent like on Android.
-            .sound((priority != 1).then_some(Sound::Default));
+            .sound(
+                (sound != sound::SILENT)
+                    .then(|| Sound::try_from(sound.as_str()).unwrap_or(Sound::Default)),
+            );
         for (i, a) in buttons.iter().enumerate() {
             toast = toast.add_button(&a.label, &i.to_string());
         }
@@ -495,6 +505,11 @@ fn show_toast(msg: &Message, ui: Ui) {
         for (i, a) in buttons.iter().enumerate() {
             n.action(&i.to_string(), &a.label);
         }
+        match sound.as_str() {
+            sound::SILENT => n.hint(notify_rust::Hint::SuppressSound(true)),
+            sound::DEFAULT => &mut n,
+            name => n.sound_name(name),
+        };
         match n.show() {
             Ok(handle) => handle.wait_for_action(|action| match action {
                 "__closed" => {}
@@ -504,6 +519,24 @@ fn show_toast(msg: &Message, ui: Ui) {
             Err(e) => eprintln!("notification failed: {e}"),
         }
     });
+}
+
+/// A throwaway message for the sound preview.
+fn test_message(priority: u8) -> Message {
+    Message {
+        id: String::new(),
+        time: 0,
+        event: "message".into(),
+        topic: "test".into(),
+        title: Some("Test".into()),
+        message: Some(format!("Priority {priority}")),
+        priority,
+        tags: Vec::new(),
+        click: None,
+        actions: Vec::new(),
+        attachment: None,
+        content_type: None,
+    }
 }
 
 /// Toast button clicked: `view` opens the link (checked again), `http` goes to the worker,

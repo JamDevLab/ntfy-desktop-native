@@ -8,6 +8,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Notification sound per priority (Settings → Notifications): pick a system sound or silence for each priority and play a test notification. Defaults are unchanged. Custom sound files are not possible for Windows toasts.
 - Clearing messages (broom) fades the cards out before they are removed.
 - Icons are Material Design Icons (outline style) instead of Phosphor.
 - Priority colors: high and urgent get a colored stripe and badge, urgent cards a light red tint; under Settings → General each of the five priorities can be turned on or off and given its own color.

@@ -16,6 +16,7 @@ use ntfy_desktop_native::markdown::{self, Block, Span};
 use ntfy_desktop_native::ntfy::{PublishOpts, is_http_url, is_safe_link};
 use ntfy_desktop_native::popup;
 use ntfy_desktop_native::restart;
+use ntfy_desktop_native::sound;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -1275,6 +1276,42 @@ impl App {
                             n.quiet_hours = None;
                         }
                     });
+                    ui.add_space(theme::GAP);
+                    ui.label(RichText::new(t.sounds).strong());
+                    let windows = cfg!(windows);
+                    let label = |s: &'static str| match s {
+                        sound::DEFAULT => t.sound_default,
+                        sound::SILENT => t.sound_silent,
+                        other => other,
+                    };
+                    egui::Grid::new("sounds")
+                        .spacing(egui::vec2(theme::GAP * 2.0, theme::ROW_GAP))
+                        .show(ui, |ui| {
+                            for p in (1u8..=5).rev() {
+                                let i = usize::from(p - 1);
+                                let n = &mut d.cfg.notify;
+                                let mut chosen = sound::sound_for(&n.sounds, p, windows);
+                                ui.label(t.priorities[i]);
+                                egui::ComboBox::from_id_salt(("sound", p))
+                                    .selected_text(label(chosen))
+                                    .show_ui(ui, |ui| {
+                                        for &o in sound::options(windows) {
+                                            ui.selectable_value(&mut chosen, o, label(o));
+                                        }
+                                    });
+                                if chosen != sound::sound_for(&n.sounds, p, windows) {
+                                    n.sounds.resize(5, String::new());
+                                    n.sounds[i] = chosen.to_string();
+                                }
+                                if icon_button(ui, icon::PLAY, t.sound_test).clicked() {
+                                    let _ = self.worker.send(UiCommand::TestSound {
+                                        priority: p,
+                                        sound: chosen.to_string(),
+                                    });
+                                }
+                                ui.end_row();
+                            }
+                        });
                 }
                 SettingsTab::General => {
                     let d = &mut self.draft;

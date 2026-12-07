@@ -8,6 +8,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Neu
 
+- Benachrichtigungston pro Priorität (Einstellungen → Benachrichtigungen): pro Priorität einen Systemton oder Stumm wählen und eine Testbenachrichtigung abspielen. Die Voreinstellungen bleiben gleich. Eigene Sounddateien sind bei Windows-Toasts nicht möglich.
 - Beim Leeren (Besen) blenden die Karten aus, bevor sie verschwinden.
 - Symbole stammen jetzt aus Material Design Icons (Outline-Stil) statt aus Phosphor.
 - Prioritätsfarben: hoch und dringend bekommen einen farbigen Streifen und ein Etikett, dringende Karten einen leichten Rotton; unter Einstellungen → Allgemein lässt sich jede der fünf Prioritäten einzeln ein- und ausschalten und einfärben.

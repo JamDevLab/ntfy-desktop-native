@@ -14,6 +14,8 @@ pub struct NotifySettings {
     pub muted_topics: Vec<String>,
     /// Quiet hours as minutes since local midnight, (start, end). May wrap past midnight.
     pub quiet_hours: Option<(u16, u16)>,
+    /// Sound per priority (index = priority - 1), see `sound`; empty entries use the default.
+    pub sounds: Vec<String>,
 }
 
 impl Default for NotifySettings {
@@ -23,6 +25,7 @@ impl Default for NotifySettings {
             dnd: false,
             muted_topics: Vec::new(),
             quiet_hours: None,
+            sounds: Vec::new(),
         }
     }
 }
