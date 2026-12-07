@@ -1560,18 +1560,7 @@ fn time_edit(ui: &mut egui::Ui, minutes: &mut u16) {
 /// Gear that opens the settings. A red badge at its top right marks a server problem; the hover
 /// text and the accessible label give the status in words, so color is not the only signal.
 fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> bool {
-    let label = format!("{}\n{status}", t.settings);
-    let resp = ui
-        .scope(|ui| {
-            ui.spacing_mut().interact_size.y = theme::CHIP_HEIGHT;
-            ui.add(
-                egui::Button::new(RichText::new(icon::GEAR).size(theme::BODY_SIZE))
-                    .min_size(egui::Vec2::splat(theme::CHIP_HEIGHT)),
-            )
-        })
-        .inner
-        .on_hover_text(&label);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+    let resp = icon_button(ui, icon::GEAR, &format!("{}\n{status}", t.settings));
     if problem {
         let center =
             resp.rect.right_top() + egui::vec2(-theme::STATUS_DOT / 2.0, theme::STATUS_DOT / 2.0);
@@ -1586,13 +1575,54 @@ fn gear_button(ui: &mut egui::Ui, t: &Strings, problem: bool, status: &str) -> b
     resp.clicked()
 }
 
-/// Icon-only button: tooltip for sighted users, the same text as accessible label.
+/// Frameless icon-only button: tooltip for sighted users, the same text as accessible label.
+/// Hover fades in a soft background and the accent color; keyboard focus draws an outline.
 fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
-    let square = egui::vec2(theme::CONTROL_HEIGHT, theme::CONTROL_HEIGHT);
-    let resp = ui
-        .add(egui::Button::new(glyph).min_size(square))
-        .on_hover_text(label);
+    let (rect, resp) = ui.allocate_exact_size(
+        egui::Vec2::splat(theme::CONTROL_HEIGHT),
+        egui::Sense::click(),
+    );
+    let resp = resp.on_hover_text(label);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    if ui.is_rect_visible(rect) {
+        let hover = ui.ctx().animate_bool_with_time(
+            resp.id.with("hover"),
+            resp.hovered(),
+            theme::ANIM_HOVER,
+        );
+        let v = ui.visuals();
+        let radius = egui::CornerRadius::same(theme::CONTROL_RADIUS);
+        let painter = ui.painter();
+        painter.rect_filled(
+            rect,
+            radius,
+            v.widgets.hovered.weak_bg_fill.gamma_multiply(hover),
+        );
+        if resp.has_focus() {
+            painter.rect_stroke(rect, radius, v.selection.stroke, egui::StrokeKind::Inside);
+        }
+        let color = v
+            .widgets
+            .noninteractive
+            .fg_stroke
+            .color
+            .lerp_to_gamma(v.hyperlink_color, hover);
+        // Centered by the glyph's ink, not its line box: icon fonts sit off-center in the latter.
+        let galley = painter.layout_no_wrap(
+            glyph.into(),
+            egui::FontId::proportional(theme::ICON_SIZE),
+            color,
+        );
+        let ink_center = galley.rows.first().and_then(|r| {
+            let g = r.glyphs.first()?;
+            Some(r.pos + g.pos.to_vec2() + g.uv_rect.offset + g.uv_rect.size / 2.0)
+        });
+        let origin = rect.center()
+            - ink_center
+                .unwrap_or(galley.size().to_pos2() / 2.0)
+                .to_vec2();
+        painter.galley(origin, galley, color);
+    }
     resp
 }
 
