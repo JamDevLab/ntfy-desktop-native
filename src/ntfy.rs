@@ -178,6 +178,54 @@ pub fn retry_delay(status: Option<u16>, backoff: &mut Backoff) -> Option<Duratio
     }
 }
 
+/// Optional parts of a message to publish.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PublishOpts {
+    pub title: String,
+    /// 1-5; 3 is the server default and is not sent.
+    pub priority: u8,
+    /// Comma separated.
+    pub tags: String,
+    pub markdown: bool,
+}
+
+impl Default for PublishOpts {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            priority: 3,
+            tags: String::new(),
+            markdown: false,
+        }
+    }
+}
+
+/// Body for `POST <server>/`. The JSON API carries any text (titles with umlauts) without
+/// the header encoding rules of the plain publish API.
+pub fn publish_body(topic: &str, message: &str, o: &PublishOpts) -> serde_json::Value {
+    let mut body = serde_json::json!({ "topic": topic, "message": message });
+    let title = o.title.trim();
+    if !title.is_empty() {
+        body["title"] = title.into();
+    }
+    if o.priority != 3 {
+        body["priority"] = o.priority.clamp(1, 5).into();
+    }
+    let tags: Vec<&str> = o
+        .tags
+        .split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .collect();
+    if !tags.is_empty() {
+        body["tags"] = tags.into();
+    }
+    if o.markdown {
+        body["markdown"] = true.into();
+    }
+    body
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,5 +350,26 @@ mod tests {
         assert_eq!(secs, [1, 2, 4, 8, 16, 30, 30, 30]);
         b.reset();
         assert_eq!(b.next_delay().as_secs(), 1);
+    }
+
+    #[test]
+    fn publish_body_has_only_what_was_set() {
+        let plain = publish_body("t", "hi", &PublishOpts::default());
+        assert_eq!(plain, serde_json::json!({"topic": "t", "message": "hi"}));
+        let all = publish_body(
+            "t",
+            "hi",
+            &PublishOpts {
+                title: " Größe ".into(),
+                priority: 5,
+                tags: "warning, , backup".into(),
+                markdown: true,
+            },
+        );
+        assert_eq!(
+            all,
+            serde_json::json!({"topic": "t", "message": "hi", "title": "Größe",
+                "priority": 5, "tags": ["warning", "backup"], "markdown": true})
+        );
     }
 }

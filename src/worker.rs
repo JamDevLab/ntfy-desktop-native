@@ -5,7 +5,8 @@ use ntfy_desktop_native::config::{Config, Server};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::filter::{NotifySettings, should_notify};
 use ntfy_desktop_native::ntfy::{
-    Action, Backoff, LineBuffer, Message, is_http_url, is_safe_link, retry_delay,
+    Action, Backoff, LineBuffer, Message, PublishOpts, is_http_url, is_safe_link, publish_body,
+    retry_delay,
 };
 use ntfy_desktop_native::preview;
 use std::collections::HashMap;
@@ -56,6 +57,7 @@ pub enum UiCommand {
         server: usize,
         topic: String,
         message: String,
+        opts: PublishOpts,
     },
     /// The user clicked an `http` action button.
     Http(Action),
@@ -173,6 +175,7 @@ async fn run(
                     server,
                     topic,
                     message,
+                    opts,
                 }) => {
                     // Not in `tasks`: a settings change must not cancel a message in flight.
                     match cfg.servers.get(server) {
@@ -181,6 +184,7 @@ async fn run(
                                 s.clone(),
                                 topic,
                                 message,
+                                opts,
                                 client.clone(),
                                 ui.clone(),
                             ));
@@ -275,15 +279,24 @@ fn with_auth(
     }
 }
 
-/// POSTs the message body to `<server>/<topic>`; it comes back through the subscription.
-async fn publish(server: Server, topic: String, message: String, client: reqwest::Client, ui: Ui) {
+/// POSTs the message as JSON to `<server>/`; it comes back through the subscription.
+async fn publish(
+    server: Server,
+    topic: String,
+    message: String,
+    opts: PublishOpts,
+    client: reqwest::Client,
+    ui: Ui,
+) {
     let (secret, _) = load_secret(&server.url).await;
     let entry = (topic.clone(), message.trim().to_string());
     lock(&ui.sent).push(entry.clone());
-    let url = format!("{}/{topic}", server.url.trim().trim_end_matches('/'));
+    let url = format!("{}/", server.url.trim().trim_end_matches('/'));
+    let body = publish_body(&topic, &message, &opts).to_string();
     let req = with_auth(client.post(url), server.username.trim(), secret.as_deref())
         .timeout(Duration::from_secs(15))
-        .body(message);
+        .header("Content-Type", "application/json")
+        .body(body);
     let result = req
         .send()
         .await

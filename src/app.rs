@@ -12,7 +12,7 @@ use ntfy_desktop_native::cache::{self, Cache, Entry, MAX_MESSAGES};
 use ntfy_desktop_native::config::{Config, PinOp, Server, WindowGeom, apply_pin_op, split_pinned};
 use ntfy_desktop_native::emoji::split_tags;
 use ntfy_desktop_native::markdown::{self, Block, Span};
-use ntfy_desktop_native::ntfy::{is_http_url, is_safe_link};
+use ntfy_desktop_native::ntfy::{PublishOpts, is_http_url, is_safe_link};
 use ntfy_desktop_native::popup;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -98,6 +98,9 @@ pub struct App {
     pub_text: String,
     pub_sending: bool,
     pub_error: Option<String>,
+    /// Advanced send row (title, priority, tags, markdown); its values survive collapsing.
+    pub_more: bool,
+    pub_opts: PublishOpts,
     messages: VecDeque<Entry>,
     cache: Cache,
     /// Per server: connected, last error.
@@ -161,6 +164,7 @@ impl App {
                 server: 0,
                 topic: topic.into(),
                 message: message.into(),
+                opts: PublishOpts::default(),
             });
         }
         Self {
@@ -186,6 +190,8 @@ impl App {
             pub_text: String::new(),
             pub_sending: false,
             pub_error: None,
+            pub_more: false,
+            pub_opts: PublishOpts::default(),
             messages: p.messages,
             cache: p.cache,
             unread: 0,
@@ -1083,6 +1089,39 @@ impl App {
                     .color(theme::BAD),
             );
         }
+        if self.pub_more {
+            let o = &mut self.pub_opts;
+            ui.horizontal(|ui| {
+                ui.add(
+                    input(&mut o.title)
+                        .hint_text(t.title_hint)
+                        .desired_width(ui.available_width() - theme::PUBLISH_PRIORITY_WIDTH),
+                );
+                egui::ComboBox::from_id_salt("publish_priority")
+                    .width(theme::PUBLISH_PRIORITY_WIDTH - 2.0 * theme::GAP)
+                    .selected_text(format!(
+                        "{} ({})",
+                        o.priority,
+                        t.priorities[usize::from(o.priority - 1)]
+                    ))
+                    .show_ui(ui, |ui| {
+                        for p in 1..=5u8 {
+                            let name = format!("{p} ({})", t.priorities[usize::from(p - 1)]);
+                            ui.selectable_value(&mut o.priority, p, name);
+                        }
+                    })
+                    .response
+                    .on_hover_text(t.priority);
+            });
+            ui.horizontal(|ui| {
+                ui.add(
+                    input(&mut o.tags)
+                        .hint_text(t.tags_hint)
+                        .desired_width(ui.available_width() - theme::PUBLISH_MARKDOWN_WIDTH),
+                );
+                ui.checkbox(&mut o.markdown, t.markdown);
+            });
+        }
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("publish_topic")
                 .width(theme::PUBLISH_TOPIC_WIDTH)
@@ -1101,6 +1140,10 @@ impl App {
                 send = true;
                 edit.request_focus();
             }
+            let toggle = icon_button(ui, icon::SLIDERS_HORIZONTAL, t.more_options);
+            if toggle.clicked() {
+                self.pub_more = !self.pub_more;
+            }
             send |= ui
                 .add_enabled(
                     !self.pub_sending,
@@ -1117,6 +1160,7 @@ impl App {
                 server,
                 topic,
                 message: self.pub_text.clone(),
+                opts: self.pub_opts.clone(),
             }); // worker gone only on shutdown
         }
     }
