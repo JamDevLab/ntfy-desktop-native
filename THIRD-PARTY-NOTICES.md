@@ -1,6 +1,6 @@
 # Third-party notices
 
-ntfy-desktop-native is licensed under AGPL-3.0-or-later. The release binaries contain the following third-party components, each under its own license.
+ntfy-desktop-native is licensed under Apache-2.0. The release binaries contain the following third-party components, each under its own license.
 
 ## Material Design Icons (font subset)
 
@@ -15,7 +15,7 @@ ntfy-desktop-native is licensed under AGPL-3.0-or-later. The release binaries co
 
 ## Rust crates
 
-Compiled into the binaries (Windows and Linux targets, from `Cargo.lock`). Where a crate offers a choice of licenses, it is used under one compatible with AGPL-3.0-or-later. License texts are in each crate's source on https://crates.io.
+Compiled into the binaries (Windows and Linux targets, from `Cargo.lock`). Where a crate offers a choice of licenses, it is used under one compatible with Apache-2.0. License texts are in each crate's source on https://crates.io.
 
 Regenerate with: `cargo tree -e normal,build --prefix none --target all -f '{p}|{l}'`
 

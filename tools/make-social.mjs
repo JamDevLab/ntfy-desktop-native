@@ -14,7 +14,7 @@ const CONFIG = {
   name: 'ntfy Desktop Native',
   tag: 'Native ntfy notifications on your desktop',                       // same text as in the README header
   sub: ['Tray app for ntfy.sh and self-hosted servers', 'Windows and Linux, written in Rust'],  // one or two short lines
-  foot: ['AGPL-3.0', 'Rust', 'ntfy'],  // shown after "Open source ·"
+  foot: ['Apache-2.0', 'Rust', 'ntfy'],  // shown after "Open source ·"
   icon: 'docs/icon.svg',
   colors: { bg: '#0f1514', glow: '#1c332d', text: '#e6efec', accent: '#2f7d6d', muted: '#8fa39d', frame: '#34453f' },
   // phones: 1-3 phone screenshots, centre first | watches: 1-3 round watch screenshots, centre first

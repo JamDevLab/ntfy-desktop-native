@@ -508,7 +508,7 @@ impl App {
             );
             ui.label(
                 RichText::new(format!(
-                    " {} · © 2026 JamDevLab · AGPL-3.0-or-later",
+                    " {} · © 2026 JamDevLab · Apache-2.0",
                     env!("CARGO_PKG_VERSION")
                 ))
                 .color(theme::muted(ui.visuals().dark_mode)),

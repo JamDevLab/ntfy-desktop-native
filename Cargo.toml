@@ -2,7 +2,7 @@
 name = "ntfy-desktop-native"
 version = "1.0.0"
 edition = "2024"
-license = "AGPL-3.0-or-later"
+license = "Apache-2.0"
 description = "Lightweight native ntfy desktop client for Windows and Linux"
 repository = "https://github.com/JamDevLab/ntfy-desktop-native"
 
