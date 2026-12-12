@@ -16,7 +16,7 @@ const CONFIG = {
   sub: ['Tray app for ntfy.sh and self-hosted servers', 'Windows and Linux, written in Rust'],  // one or two short lines
   foot: ['Apache-2.0', 'Rust', 'ntfy'],  // shown after "Open source ·"
   icon: 'docs/icon.svg',
-  colors: { bg: '#0f1514', glow: '#1c332d', text: '#e6efec', accent: '#2f7d6d', muted: '#8fa39d', frame: '#34453f' },
+  colors: { bg: '#0f1514', text: '#e6efec', accent: '#2f7d6d', muted: '#8fa39d', frame: '#34453f' },
   // phones: 1-3 phone screenshots, centre first | watches: 1-3 round watch screenshots, centre first
   // window: one screenshot in a window frame
   // terminal: text file shown in a terminal | icon: big icon and chips, only if there is nothing to show
@@ -83,8 +83,7 @@ const right = {
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1280px;height:640px;overflow:hidden}
-body{font-family:"Noto Sans","DejaVu Sans",sans-serif;color:${c.text};position:relative;
-  background:radial-gradient(900px 600px at 85% 40%,${c.glow} 0%,${c.bg} 70%)}
+body{font-family:"Noto Sans","DejaVu Sans",sans-serif;color:${c.text};position:relative;background:${c.bg}}
 .left{position:absolute;left:64px;top:40px;bottom:40px;width:560px;display:flex;flex-direction:column;justify-content:center}
 .icon{width:140px;height:140px;border-radius:32px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 h1{font-size:${Math.min(80, Math.floor(560 / (CONFIG.name.length * 0.6)))}px;font-weight:800;letter-spacing:-1px;line-height:1;margin-top:36px;white-space:nowrap}  /* long names shrink to fit the left column */
