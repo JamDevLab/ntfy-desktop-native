@@ -4,7 +4,17 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-19
+
+### Fixed
+
+- A `min_priority` outside 1-5 in `config.toml` no longer crashes the settings window; the value is clamped on load.
+- Applying settings no longer leaves the server cards out of step with the server list, which could crash the app when the settings were opened again.
+- Starting a second copy no longer opens a new instance when the user name contains non-ASCII characters (e.g. "Jürgen").
+
+### Security
+
+- Redirects from a public address into the local network are blocked for `http` actions, image previews and downloads. Redirects within the local network still work.
 
 ### Changed
 

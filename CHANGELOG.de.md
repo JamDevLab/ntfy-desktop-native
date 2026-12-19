@@ -4,7 +4,17 @@
 
 Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-19
+
+### Behoben
+
+- Ein `min_priority` außerhalb von 1-5 in der `config.toml` stürzt das Einstellungsfenster nicht mehr ab; der Wert wird beim Laden begrenzt.
+- Nach dem Übernehmen der Einstellungen laufen die Server-Karten nicht mehr aus dem Takt mit der Serverliste, was beim erneuten Öffnen der Einstellungen zum Absturz führen konnte.
+- Ein zweiter Start öffnet keine neue Instanz mehr, wenn der Benutzername Nicht-ASCII-Zeichen enthält (z. B. „Jürgen“).
+
+### Sicherheit
+
+- Weiterleitungen von einer öffentlichen Adresse ins lokale Netz werden bei `http`-Aktionen, Bildvorschauen und Downloads blockiert. Weiterleitungen innerhalb des lokalen Netzes funktionieren weiter.
 
 ### Geändert
 
