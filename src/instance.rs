@@ -106,16 +106,16 @@ fn ask_running_instance() -> bool {
 
 /// Reads the greeting from one client and answers it; true if it was a start of ours.
 fn greet(mut stream: impl Conn) -> bool {
-    let mut line = String::new();
+    let mut line = Vec::new();
     // Not buffered over the stream itself: one line, then we answer on the same stream.
     let mut byte = [0u8; 1];
     while line.len() < 256 && stream.read(&mut byte).is_ok_and(|n| n == 1) {
-        line.push(byte[0] as char);
+        line.push(byte[0]);
         if byte[0] == b'\n' {
             break;
         }
     }
-    line == hello() && stream.write_all(ack().as_bytes()).is_ok()
+    line == hello().as_bytes() && stream.write_all(ack().as_bytes()).is_ok()
 }
 
 /// Answers later starts by showing the window.

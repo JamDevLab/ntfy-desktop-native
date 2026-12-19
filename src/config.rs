@@ -255,7 +255,13 @@ impl Config {
     /// Missing file means first start: defaults. A broken file is an error so it is not overwritten.
     pub fn load(path: &Path) -> Result<Self, String> {
         match std::fs::read_to_string(path) {
-            Ok(text) => toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display())),
+            Ok(text) => toml::from_str::<Self>(&text)
+                .map(|mut c| {
+                    // The settings UI indexes priority names by this value.
+                    c.notify.min_priority = c.notify.min_priority.clamp(1, 5);
+                    c
+                })
+                .map_err(|e| format!("{}: {e}", path.display())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(format!("{}: {e}", path.display())),
         }
@@ -305,6 +311,17 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(".tools/test")
             .join(name)
+    }
+
+    #[test]
+    fn load_clamps_min_priority() {
+        let dir = test_dir("min_priority");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        for (raw, want) in [(0, 1), (9, 5), (3, 3)] {
+            std::fs::write(&path, format!("[notify]\nmin_priority = {raw}\n")).unwrap();
+            assert_eq!(Config::load(&path).unwrap().notify.min_priority, want);
+        }
     }
 
     #[test]

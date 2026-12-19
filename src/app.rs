@@ -300,6 +300,8 @@ impl App {
             self.rewrite_cache();
         }
         self.draft = Draft::from(&cfg);
+        // Same length as the draft's servers, or the settings tab indexes out of bounds.
+        self.server_open.resize(cfg.servers.len(), true);
         self.cfg = cfg;
     }
 
