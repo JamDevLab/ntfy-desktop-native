@@ -162,6 +162,21 @@ pub fn is_local_target(url: &str) -> bool {
     }
 }
 
+/// Redirect policy: never let a public target bounce the request into the local network.
+pub fn redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|a| {
+        let from_local = a
+            .previous()
+            .first()
+            .is_none_or(|u| is_local_target(u.as_str()));
+        if a.previous().len() >= 10 || (!from_local && is_local_target(a.url().as_str())) {
+            a.stop()
+        } else {
+            a.follow()
+        }
+    })
+}
+
 impl Action {
     /// An `http` button aimed at a local or private target: show method and URL first.
     pub fn needs_confirm(&self) -> bool {

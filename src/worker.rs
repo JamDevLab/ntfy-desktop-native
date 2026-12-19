@@ -163,6 +163,7 @@ async fn run(
 ) {
     let client = match reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
+        .redirect(ntfy_desktop_native::ntfy::redirect_policy())
         .user_agent(concat!("ntfy-desktop-native/", env!("CARGO_PKG_VERSION")))
         .build()
     {
