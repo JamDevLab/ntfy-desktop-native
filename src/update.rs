@@ -1,11 +1,18 @@
-//! Update check: compare our version with the latest GitHub release. Pure logic; the worker
-//! does the request and the UI only shows a notice, nothing is ever downloaded or installed.
+//! Update check and install rules: compare our version with the latest GitHub release, build the
+//! asset URLs and verify the installer's minisign signature. Pure logic; the worker does the
+//! requests. Installed Windows copies download the signed setup and run it; everything else
+//! only shows a notice with a link.
 
 use serde::Deserialize;
 
 /// Where the worker asks for the newest release.
 pub const LATEST_URL: &str =
     "https://api.github.com/repos/JamDevLab/ntfy-desktop-native/releases/latest";
+/// Minisign public key (the base64 line of the `.pub` file) that signs the release installers.
+/// PLACEHOLDER until the maintainer generates the key pair; CI refuses to release with it.
+/// Changing it breaks updating for every installed version.
+pub const PUBLIC_KEY: &str = "PLACEHOLDER";
+const DOWNLOAD_BASE: &str = "https://github.com/JamDevLab/ntfy-desktop-native/releases/download";
 const RELEASE_PAGE: &str = "https://github.com/";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -68,9 +75,82 @@ pub fn parse_release(json: &str) -> Option<Release> {
         })
 }
 
+fn setup_name(version: &str) -> String {
+    format!("ntfy-desktop-native-{version}-windows-x64-setup.exe")
+}
+
+/// Download URL of the Windows installer of a release.
+pub fn setup_url(version: &str) -> String {
+    format!("{DOWNLOAD_BASE}/v{version}/{}", setup_name(version))
+}
+
+/// Download URL of the minisign signature of that installer.
+pub fn signature_url(version: &str) -> String {
+    format!("{}.minisig", setup_url(version))
+}
+
+/// Checks the signature of the installer bytes against `pubkey` and that the signed trusted
+/// comment names exactly this version's setup file, so an older signed installer cannot be
+/// replayed as an update.
+pub fn verify(installer: &[u8], sig: &str, pubkey: &str, version: &str) -> Result<(), String> {
+    use minisign_verify::{PublicKey, Signature};
+    let key = PublicKey::from_base64(pubkey.trim()).map_err(|e| format!("public key: {e}"))?;
+    let sig = Signature::decode(sig).map_err(|e| format!("signature: {e}"))?;
+    let want = format!("file:{}", setup_name(version));
+    if !sig.trusted_comment().split_whitespace().any(|t| t == want) {
+        return Err("signature is for a different file".into());
+    }
+    key.verify(installer, &sig, false)
+        .map_err(|e| format!("signature check failed: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Throwaway test key pair (secret key not kept); signs `installer.bin` as version 1.2.3.
+    const TEST_KEY: &str = "RWTASD7WP/MdNxKwM4CFW12ObIyue5UykB9vDlqjauGZFeHN4YOjbziq";
+    const OTHER_KEY: &str = "RWQq4ewTojSkMmCfIIqYbBYLof8M9Ev04GdLal/j0nEwEGPfiDCgbexS";
+    const DATA: &[u8] = include_bytes!("../tests/fixtures/installer.bin");
+    const SIG: &str = include_str!("../tests/fixtures/installer.bin.minisig");
+
+    #[test]
+    fn good_signature_passes() {
+        assert_eq!(verify(DATA, SIG, TEST_KEY, "1.2.3"), Ok(()));
+    }
+
+    #[test]
+    fn tampered_data_fails() {
+        let mut bad = DATA.to_vec();
+        bad[0] ^= 1;
+        assert!(verify(&bad, SIG, TEST_KEY, "1.2.3").is_err());
+    }
+
+    #[test]
+    fn wrong_key_fails() {
+        assert!(verify(DATA, SIG, OTHER_KEY, "1.2.3").is_err());
+    }
+
+    #[test]
+    fn signature_for_another_version_is_a_replay() {
+        assert!(verify(DATA, SIG, TEST_KEY, "1.2.4").is_err());
+        assert!(verify(DATA, SIG, TEST_KEY, "1.2.30").is_err());
+    }
+
+    #[test]
+    fn placeholder_key_and_garbage_fail() {
+        assert!(verify(DATA, SIG, "PLACEHOLDER", "1.2.3").is_err());
+        assert!(verify(DATA, "nope", TEST_KEY, "1.2.3").is_err());
+    }
+
+    #[test]
+    fn asset_urls() {
+        assert_eq!(
+            setup_url("1.2.3"),
+            "https://github.com/JamDevLab/ntfy-desktop-native/releases/download/v1.2.3/ntfy-desktop-native-1.2.3-windows-x64-setup.exe"
+        );
+        assert!(signature_url("1.2.3").ends_with("-setup.exe.minisig"));
+    }
 
     #[test]
     fn compares_numbers_not_text() {
