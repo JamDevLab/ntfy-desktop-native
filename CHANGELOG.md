@@ -71,5 +71,6 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Toast text is escaped on Linux so a message cannot inject notification markup.
 - Release builds use `--locked`; `cargo-deb` is pinned to an exact version.
 
-[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.1
 [1.0.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.0
