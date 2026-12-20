@@ -11,7 +11,7 @@ pub const LATEST_URL: &str =
 /// Minisign public key (the base64 line of the `.pub` file) that signs the release installers.
 /// PLACEHOLDER until the maintainer generates the key pair; CI refuses to release with it.
 /// Changing it breaks updating for every installed version.
-pub const PUBLIC_KEY: &str = "PLACEHOLDER";
+pub const PUBLIC_KEY: &str = "RWSgyRWP3Nn40cbW4tFRJ1otPhxyMJRcEbg8kwr2BgbmBFAFbsJLGAso";
 const DOWNLOAD_BASE: &str = "https://github.com/JamDevLab/ntfy-desktop-native/releases/download";
 const RELEASE_PAGE: &str = "https://github.com/";
 
