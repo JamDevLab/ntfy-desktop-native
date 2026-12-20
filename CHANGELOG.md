@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
 ### Added
 
 - White tray icon for dark taskbars (Settings > Appearance, off by default). While not connected the icon is also faded.
@@ -72,6 +74,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Toast text is escaped on Linux so a message cannot inject notification markup.
 - Release builds use `--locked`; `cargo-deb` is pinned to an exact version.
 
-[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.1.0
 [1.0.1]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.1
 [1.0.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.0
