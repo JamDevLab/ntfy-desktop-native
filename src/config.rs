@@ -154,7 +154,7 @@ impl Default for Config {
             update_check: true,
             dismissed_update: String::new(),
             history_limit: crate::cache::DEFAULT_LIMIT,
-            tray_white: true,
+            tray_white: false,
         }
     }
 }
@@ -328,11 +328,11 @@ mod tests {
     }
 
     #[test]
-    fn old_files_get_the_white_tray_icon() {
+    fn old_files_keep_the_colored_tray_icon() {
         let cfg: Config = toml::from_str("").unwrap();
-        assert!(cfg.tray_white);
-        let cfg: Config = toml::from_str("tray_white = false\n").unwrap();
         assert!(!cfg.tray_white);
+        let cfg: Config = toml::from_str("tray_white = true\n").unwrap();
+        assert!(cfg.tray_white);
     }
 
     #[test]

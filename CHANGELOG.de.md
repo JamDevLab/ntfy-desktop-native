@@ -8,7 +8,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ### Hinzugefügt
 
-- Weißes Tray-Symbol für dunkle Taskleisten (Einstellungen > Darstellung, standardmäßig an); das farbige Logo bleibt wählbar. Ohne Verbindung wird das Symbol zusätzlich blass.
+- Weißes Tray-Symbol für dunkle Taskleisten (Einstellungen > Darstellung, standardmäßig aus). Ohne Verbindung wird das Symbol zusätzlich blass.
 
 ### Behoben
 

@@ -8,7 +8,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
-- White tray icon for dark taskbars (Settings > Appearance, on by default); the colored logo stays available. While not connected the icon is also faded.
+- White tray icon for dark taskbars (Settings > Appearance, off by default). While not connected the icon is also faded.
 
 ### Fixed
 
