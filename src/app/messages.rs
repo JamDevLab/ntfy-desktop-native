@@ -318,8 +318,27 @@ impl App {
                         if ui.button(t.update_dismiss).clicked() {
                             dismissed = Some(version.clone());
                         }
+                        if self.can_install {
+                            let label = if self.update_busy {
+                                t.update_installing
+                            } else {
+                                t.update_install
+                            };
+                            if ui
+                                .add_enabled(!self.update_busy, egui::Button::new(label))
+                                .clicked()
+                            {
+                                self.update_busy = true;
+                                self.update_error = None;
+                                #[cfg(windows)]
+                                let _ = self.worker.send(UiCommand::InstallUpdate(version.clone()));
+                            }
+                        }
                     });
                 });
+                if let Some(e) = &self.update_error {
+                    ui.colored_label(theme::WARN, format!("{}: {e}", t.update_failed));
+                }
             });
         }
         let mut answer = None;

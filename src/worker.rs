@@ -55,6 +55,12 @@ pub enum WorkerEvent {
     },
     /// A newer release exists (version without `v`, release page on github.com).
     UpdateAvailable { version: String, url: String },
+    /// The verified installer was started; the UI must quit so it can replace the exe.
+    #[cfg(windows)]
+    UpdateStarted,
+    /// Download, signature check or start of the installer failed.
+    #[cfg(windows)]
+    UpdateFailed(String),
     /// Result of a `UiCommand::FetchImage`: width, height and RGBA pixels.
     Image {
         url: String,
@@ -83,6 +89,9 @@ pub enum UiCommand {
         url: String,
         name: String,
     },
+    /// Download, verify and run the installer of this version (Windows installs only).
+    #[cfg(windows)]
+    InstallUpdate(String),
     /// Show a test toast of this priority with this sound (settings preview).
     TestSound { priority: u8, sound: String },
 }
@@ -239,6 +248,10 @@ async fn run(
                         ui.clone(),
                     ));
                 }
+                #[cfg(windows)]
+                Some(UiCommand::InstallUpdate(version)) => {
+                    tokio::spawn(install_update(version, client.clone(), ui.clone()));
+                }
                 Some(UiCommand::TestSound { priority, sound }) => {
                     show_toast(&test_message(priority), ui.clone(), &sound);
                 }
@@ -328,6 +341,71 @@ async fn latest_release(client: &reqwest::Client) -> Option<update::Release> {
         .await
         .ok()?;
     update::parse_release(&body)
+}
+
+/// Downloads at most `max` bytes from a 200 answer; each chunk has its own timeout.
+#[cfg(windows)]
+async fn fetch_capped(client: &reqwest::Client, url: &str, max: usize) -> Result<Vec<u8>, String> {
+    let mut resp = tokio::time::timeout(Duration::from_secs(30), client.get(url).send())
+        .await
+        .map_err(|_| "no response from server (timeout)".to_string())?
+        .map_err(|e| e.to_string())?;
+    if resp.status() != reqwest::StatusCode::OK {
+        return Err(format!("download failed: HTTP {}", resp.status()));
+    }
+    let too_big = || "download too large".to_string();
+    if resp.content_length().is_some_and(|n| n > max as u64) {
+        return Err(too_big());
+    }
+    let mut out = Vec::new();
+    while let Some(chunk) = tokio::time::timeout(READ_TIMEOUT, resp.chunk())
+        .await
+        .map_err(|_| "no data from server (timeout)".to_string())?
+        .map_err(|e| e.to_string())?
+    {
+        if out.len() + chunk.len() > max {
+            return Err(too_big());
+        }
+        out.extend_from_slice(&chunk);
+    }
+    Ok(out)
+}
+
+/// Updates an installed copy: downloads the setup and its minisign signature, runs the setup
+/// only if the signature is valid for this version, then asks the UI to quit. Nothing that
+/// failed verification is ever started; it is not even written to disk.
+#[cfg(windows)]
+async fn install_update(version: String, client: reqwest::Client, ui: Ui) {
+    const MAX_SETUP: usize = 64 * 1024 * 1024;
+    let result = async {
+        // The version ends up in a URL and a file name: digits and dots only.
+        if version.is_empty() || !version.chars().all(|c| c.is_ascii_digit() || c == '.') {
+            return Err("invalid version".to_string());
+        }
+        let sig = fetch_capped(&client, &update::signature_url(&version), 64 * 1024).await?;
+        let sig = String::from_utf8(sig).map_err(|_| "invalid signature file".to_string())?;
+        let setup = fetch_capped(&client, &update::setup_url(&version), MAX_SETUP).await?;
+        update::verify(&setup, &sig, update::PUBLIC_KEY, &version)?;
+        let dir = crate::paths::cache_path().with_file_name("updates");
+        let _ = tokio::fs::remove_dir_all(&dir).await; // leftovers of earlier updates
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .map_err(|e| e.to_string())?;
+        let path = dir.join(format!("ntfy-desktop-native-{version}-setup.exe"));
+        tokio::fs::write(&path, &setup)
+            .await
+            .map_err(|e| e.to_string())?;
+        std::process::Command::new(&path)
+            .args(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"])
+            .spawn()
+            .map_err(|e| format!("could not start the installer: {e}"))?;
+        Ok(())
+    }
+    .await;
+    ui.send(match result {
+        Ok(()) => WorkerEvent::UpdateStarted,
+        Err(e) => WorkerEvent::UpdateFailed(e),
+    });
 }
 
 /// The credential store can block (D-Bus on Linux), so it is read off the async thread.

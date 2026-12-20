@@ -7,6 +7,7 @@ mod widgets;
 use crate::autostart;
 use crate::i18n::{self, Strings};
 use crate::icon;
+use crate::paths;
 use crate::secret;
 use crate::theme;
 use crate::tray::{Tray, TrayCmd};
@@ -139,6 +140,11 @@ pub struct App {
     download: Option<Download>,
     /// Newer release the worker found: version, release page. Shown until dismissed.
     update: Option<(String, String)>,
+    /// Running from the installer: the notice offers "Install and restart".
+    can_install: bool,
+    /// The installer download runs; the error of the last try, if it failed.
+    update_busy: bool,
+    update_error: Option<String>,
     /// Messages that arrived while their topic was not visible; clears when it is viewed focused.
     unread: Unread,
     worker: UnboundedSender<UiCommand>,
@@ -271,6 +277,9 @@ impl App {
             tray: p.tray,
             tray_rx: p.tray_rx,
             quitting: false,
+            can_install: paths::installed(),
+            update_busy: false,
+            update_error: None,
             hide_frames: if p.minimized { 3 } else { 0 },
             mode: p.mode,
             tray_rect: None,
@@ -712,6 +721,17 @@ impl eframe::App for App {
                 }
                 WorkerEvent::UpdateAvailable { version, url } => {
                     self.update = Some((version, url));
+                }
+                #[cfg(windows)]
+                WorkerEvent::UpdateStarted => {
+                    self.save_geometry();
+                    self.quitting = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                #[cfg(windows)]
+                WorkerEvent::UpdateFailed(e) => {
+                    self.update_busy = false;
+                    self.update_error = Some(e);
                 }
                 WorkerEvent::Published(result) => {
                     self.pub_sending = false;

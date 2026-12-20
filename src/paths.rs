@@ -41,3 +41,13 @@ pub fn logo_path() -> Option<PathBuf> {
         None => dirs().map(|d| d.data_dir().join("icon.png")),
     }
 }
+
+/// True for a copy run from the Windows installer (its uninstaller sits next to the exe); only
+/// those update themselves. The portable zip and Linux builds do not.
+pub fn installed() -> bool {
+    cfg!(windows)
+        && std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(|d| d.join("unins000.exe")))
+            .is_some_and(|p| p.exists())
+}
