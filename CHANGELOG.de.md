@@ -9,6 +9,7 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 ### Hinzugefügt
 
 - Weißes Tray-Symbol für dunkle Taskleisten (Einstellungen > Darstellung, standardmäßig aus). Ohne Verbindung wird das Symbol zusätzlich blass.
+- Update aus der App: Bei der Windows-Installer-Version hat der Update-Hinweis die Schaltfläche „Installieren und neu starten“. Sie lädt das Setup herunter, prüft die minisign-Signatur und installiert es still. Portable- und Linux-Versionen zeigen weiter nur den Link.
 
 ### Behoben
 

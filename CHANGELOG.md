@@ -9,6 +9,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ### Added
 
 - White tray icon for dark taskbars (Settings > Appearance, off by default). While not connected the icon is also faded.
+- Update from the app: with the Windows installer version, the update notice has an "Install and restart" button. It downloads the setup, checks its minisign signature and installs it silently. Portable and Linux builds still only show the link.
 
 ### Fixed
 

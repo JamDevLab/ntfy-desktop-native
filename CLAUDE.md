@@ -26,7 +26,7 @@ sh tools/make-icons.sh                       # assets/icon-*.png and icon.ico fr
   - `filter.rs`: whether a message shows a popup (priority, DND, muted topics, quiet hours).
   - `emoji.rs`, `markdown.rs`: ntfy tags to emojis; the small Markdown subset.
   - `config.rs`: TOML settings; `cache.rs`: message history (JSON Lines, trimmed to `history_limit`, default 100); `private.rs`: owner-only files (0600).
-  - `popup.rs`: popup window position; `restart.rs`: relaunch arguments and the `--data-path <dir>` parsing; `sound.rs`: sound per priority; `update.rs`: version comparison.
+  - `popup.rs`: popup window position; `restart.rs`: relaunch arguments and the `--data-path <dir>` parsing; `sound.rs`: sound per priority; `update.rs`: version comparison, release asset URLs and minisign verification of the installer (`PUBLIC_KEY`).
   - `catchup.rs`: backlog detection after a (re)connect (one summary toast); `unread.rs`: unread count per topic; `trayicon.rs`: tray icon pixels for a state and the tooltip text.
   - `download.rs`: attachment file names, `.download` suffix, Mark of the Web content; `preview.rs`: when an image may carry the login, decoding.
 - Binary (`src/main.rs` + modules), GUI and I/O:
@@ -46,7 +46,7 @@ Threads: main thread owns eframe and the tray and never blocks on I/O. The worke
 
 ## Release
 
-Set `version` in `Cargo.toml`, date the CHANGELOG sections (`CHANGELOG.md` and `.de.md`), commit `Release X.Y.Z`, tag `vX.Y.Z`. The workflow checks tag against `Cargo.toml`, builds the Windows installer and portable zip, the Linux binary and the `.deb` (all `--locked`), then publishes the release with `SHA256SUMS.txt` and build attestations (globs `ntfy-desktop-native-*`). The installer cannot be built in WSL; only CI runs Inno Setup.
+Set `version` in `Cargo.toml`, date the CHANGELOG sections (`CHANGELOG.md` and `.de.md`), commit `Release X.Y.Z`, tag `vX.Y.Z`. The workflow checks tag against `Cargo.toml`, builds the Windows installer and portable zip, the Linux binary and the `.deb` (all `--locked`), then publishes the release with `SHA256SUMS.txt` and build attestations (globs `ntfy-desktop-native-*`). The installer cannot be built in WSL; only CI runs Inno Setup. CI signs the setup with minisign (secret `MINISIGN_SECRET_KEY`, passwordless key, `minisign -S`) and publishes `…-setup.exe.minisig`; the release job fails without the secret and check-version fails while `PUBLIC_KEY` in `src/update.rs` is `PLACEHOLDER`.
 
 ## Must not break
 
@@ -59,6 +59,7 @@ Set `version` in `Cargo.toml`, date the CHANGELOG sections (`CHANGELOG.md` and `
 - Icons: `docs/icon.svg` is the single source; `tools/make-icons.sh` regenerates `assets/icon-*.png` and `assets/icon.ico` (committed; embedded via `include_bytes!` and `build.rs` + `assets/app.rc` for the exe icon). Windows toasts read `IconUri` (PNG in the data dir, written by `src/winapp.rs`).
 - Config key `app_name` (default "ntfy Desktop Native") is display-only; the AUMID, config dir and binary name stay fixed.
 - Single instance (`src/instance.rs`): Unix socket `$XDG_RUNTIME_DIR/ntfy-desktop-native.sock` on Linux, localhost TCP port 47913 on Windows (and Linux without that variable). Handshake `ntfy-desktop-native show <user>` / `ok <user>`. Changing the address or the handshake lets an old and a new version run side by side once.
+- `PUBLIC_KEY` in `src/update.rs` (minisign): installed versions verify updates against it, so changing it breaks updating for them (they need a manual install). The signature asset `ntfy-desktop-native-<version>-windows-x64-setup.exe.minisig` with trusted comment `file:<setup name>` is what the in-app update downloads.
 - Release asset names `ntfy-desktop-native-<version>-windows-x64-{setup.exe,portable.zip}`, `ntfy-desktop-native-<version>-linux-x64` and `.deb`: the README and the release notes point to them.
 
 ## Domain rules

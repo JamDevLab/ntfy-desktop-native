@@ -47,7 +47,7 @@ Settings has four tabs:
 ## Privacy
 
 - No ads, no tracking, no analytics. The app only talks to the ntfy servers you configure.
-- The only other request is the optional update check (Settings → General, on by default): once a day it asks GitHub for the latest release. Nothing is downloaded or installed.
+- The only other request is the optional update check (Settings → General, on by default): once a day it asks GitHub for the latest release. Installed Windows copies can then download the signed installer (minisign signature checked) and update on a click; other builds only show a link.
 - Settings and message history are stored in your user profile (owner-only permissions on Linux), passwords and tokens in the system credential store.
 
 ## Quick start
