@@ -46,7 +46,7 @@ Threads: main thread owns eframe and the tray and never blocks on I/O. The worke
 
 ## Release
 
-Set `version` in `Cargo.toml`, date the CHANGELOG sections (`CHANGELOG.md` and `.de.md`), commit `Release X.Y.Z`, tag `vX.Y.Z`. The workflow checks tag against `Cargo.toml`, builds the Windows installer and portable zip, the Linux binary and the `.deb` (all `--locked`), then publishes the release with `SHA256SUMS.txt` and build attestations (globs `ntfy-desktop-native-*`). The installer cannot be built in WSL; only CI runs Inno Setup. CI signs the setup with minisign (secret `MINISIGN_SECRET_KEY`, passwordless key, `minisign -S`) and publishes `…-setup.exe.minisig`; the release job fails without the secret and check-version fails while `PUBLIC_KEY` in `src/update.rs` is `PLACEHOLDER`.
+Set `version` in `Cargo.toml`, date the CHANGELOG sections (`CHANGELOG.md` and `.de.md`), commit `Release X.Y.Z`, tag `vX.Y.Z`. The workflow checks tag against `Cargo.toml`, builds the Windows installer and portable zip, the Linux binary and the `.deb` (all `--locked`), then publishes the release with `SHA256SUMS.txt` and build attestations (globs `ntfy-desktop-native-*`). The installer cannot be built in WSL; only CI runs Inno Setup. CI signs the setup with minisign (secret `MINISIGN_SECRET_KEY`, key with an empty password, fed to `minisign -S` on stdin) and publishes `…-setup.exe.minisig`; the release job fails without the secret and check-version fails while `PUBLIC_KEY` in `src/update.rs` is `PLACEHOLDER`.
 
 ## Must not break
 

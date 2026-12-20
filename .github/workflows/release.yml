@@ -113,7 +113,8 @@ jobs:
           (umask 077; printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key")
           setup="$(ls dist/ntfy-desktop-native-*-windows-x64-setup.exe)"
           # The app checks this trusted comment, so an old signed installer cannot be replayed.
-          minisign -S -s "$key" -t "file:$(basename "$setup")" -m "$setup"
+          # The key is scrypt-encrypted with an empty password (rsign2 -W); minisign reads it from stdin.
+          printf '\n' | minisign -S -s "$key" -t "file:$(basename "$setup")" -m "$setup"
           rm -f "$key"
           test -s "$setup.minisig"
       - name: Build checksums and notes
