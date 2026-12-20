@@ -4,6 +4,16 @@
 
 Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Hinzugefügt
+
+- Weißes Tray-Symbol für dunkle Taskleisten (Einstellungen > Darstellung, standardmäßig an); das farbige Logo bleibt wählbar. Ohne Verbindung wird das Symbol zusätzlich blass.
+
+### Behoben
+
+- Installer und Deinstallation beenden jetzt zuerst eine laufende Kopie; bisher konnte sie im Tray weiterlaufen und das Update blockieren.
+
 ## [1.0.1] - 2026-12-19
 
 ### Behoben

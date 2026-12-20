@@ -105,8 +105,13 @@ fn main() -> eframe::Result {
             theme::apply(&cc.egui_ctx);
             theme::load_fonts(&cc.egui_ctx);
             let t = i18n::strings(&cfg.language);
-            let (tray, tray_tx, tray_rx) =
-                tray::Tray::new(t, &cfg.app_name, cfg.notify.dnd, cc.egui_ctx.clone())?;
+            let (tray, tray_tx, tray_rx) = tray::Tray::new(
+                t,
+                &cfg.app_name,
+                cfg.notify.dnd,
+                cfg.tray_white,
+                cc.egui_ctx.clone(),
+            )?;
             if let Some(l) = listener {
                 instance::listen(l, tray_tx, cc.egui_ctx.clone());
             }

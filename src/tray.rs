@@ -32,6 +32,7 @@ const IDLE: IconState = IconState {
 pub struct Tray {
     icon: TrayIcon,
     dnd: CheckMenuItem,
+    white: bool,
     /// What the icon and tooltip show now, so they are only touched when it changes.
     shown: (IconState, String),
 }
@@ -39,6 +40,8 @@ pub struct Tray {
 /// Logo PNGs rendered from docs/icon.svg by tools/make-icons.sh.
 pub const LOGO_32: &[u8] = include_bytes!("../assets/icon-32.png");
 pub const LOGO_64: &[u8] = include_bytes!("../assets/icon-64.png");
+/// White glyph for dark taskbars, rendered from docs/tray-icon.svg.
+const WHITE_32: &[u8] = include_bytes!("../assets/tray-white-32.png");
 
 /// Decodes an embedded RGBA PNG into (pixels, width, height).
 pub fn decode_png(bytes: &[u8]) -> (Vec<u8>, u32, u32) {
@@ -64,8 +67,8 @@ pub fn logo_rgba(png: &[u8], state: &IconState) -> (Vec<u8>, u32) {
     (trayicon::compose(px, size, state), size)
 }
 
-fn tray_icon(state: &IconState) -> Result<tray_icon::Icon, tray_icon::BadIcon> {
-    let (px, size) = logo_rgba(LOGO_32, state);
+fn tray_icon(state: &IconState, white: bool) -> Result<tray_icon::Icon, tray_icon::BadIcon> {
+    let (px, size) = logo_rgba(if white { WHITE_32 } else { LOGO_32 }, state);
     tray_icon::Icon::from_rgba(px, size, size)
 }
 
@@ -74,6 +77,7 @@ impl Tray {
         t: &Strings,
         app_name: &str,
         dnd: bool,
+        white: bool,
         ctx: egui::Context,
     ) -> Result<(Self, mpsc::Sender<TrayCmd>, mpsc::Receiver<TrayCmd>), BoxError> {
         let open = MenuItem::new(t.open, true, None);
@@ -131,7 +135,7 @@ impl Tray {
         }));
 
         let icon = TrayIconBuilder::new()
-            .with_icon(tray_icon(&IDLE)?)
+            .with_icon(tray_icon(&IDLE, white)?)
             .with_tooltip(app_name)
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
@@ -140,6 +144,7 @@ impl Tray {
             Self {
                 icon,
                 dnd: dnd_item,
+                white,
                 shown: (IDLE, app_name.to_string()),
             },
             out_tx,
@@ -150,7 +155,7 @@ impl Tray {
     /// Updates icon and tooltip, each only when it changed.
     pub fn set_state(&mut self, state: IconState, tooltip: String) {
         if self.shown.0 != state
-            && let Ok(icon) = tray_icon(&state)
+            && let Ok(icon) = tray_icon(&state, self.white)
         {
             let _ = self.icon.set_icon(Some(icon)); // a failed icon update is cosmetic
         }
@@ -158,6 +163,16 @@ impl Tray {
             let _ = self.icon.set_tooltip(Some(tooltip.clone())); // cosmetic as well
         }
         self.shown = (state, tooltip);
+    }
+
+    /// Switches between the logo and the white glyph.
+    pub fn set_white(&mut self, white: bool) {
+        if self.white != white
+            && let Ok(icon) = tray_icon(&self.shown.0, white)
+        {
+            let _ = self.icon.set_icon(Some(icon)); // cosmetic
+        }
+        self.white = white;
     }
 
     pub fn set_dnd(&self, on: bool) {

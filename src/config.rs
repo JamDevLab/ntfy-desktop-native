@@ -44,6 +44,8 @@ pub struct Config {
     pub dismissed_update: String,
     /// Messages kept in the history (and the cache file); see `cache::limit`.
     pub history_limit: usize,
+    /// Tray icon as a white glyph (for dark taskbars) instead of the colored logo.
+    pub tray_white: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +154,7 @@ impl Default for Config {
             update_check: true,
             dismissed_update: String::new(),
             history_limit: crate::cache::DEFAULT_LIMIT,
+            tray_white: true,
         }
     }
 }
@@ -322,6 +325,14 @@ mod tests {
             std::fs::write(&path, format!("[notify]\nmin_priority = {raw}\n")).unwrap();
             assert_eq!(Config::load(&path).unwrap().notify.min_priority, want);
         }
+    }
+
+    #[test]
+    fn old_files_get_the_white_tray_icon() {
+        let cfg: Config = toml::from_str("").unwrap();
+        assert!(cfg.tray_white);
+        let cfg: Config = toml::from_str("tray_white = false\n").unwrap();
+        assert!(!cfg.tray_white);
     }
 
     #[test]

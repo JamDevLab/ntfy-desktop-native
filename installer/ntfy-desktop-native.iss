@@ -37,8 +37,8 @@ Compression=lzma2
 SolidCompression=yes
 OutputDir=..\dist
 OutputBaseFilename=ntfy-desktop-native-{#AppVersion}-windows-x64-setup
-; Closes a running instance before files are replaced.
-CloseApplications=yes
+; The Restart Manager misses a tray app with a hidden window, so [Code] ends it instead.
+CloseApplications=no
 RestartApplications=no
 
 [Languages]
@@ -66,3 +66,25 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Ends a running copy (it only hides to the tray on close) so its exe can be replaced or removed.
+procedure EndRunningApp;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#ExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(500); // give Windows a moment to release the file
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  EndRunningApp;
+  Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  EndRunningApp;
+  Result := True;
+end;

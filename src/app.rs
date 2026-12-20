@@ -289,6 +289,7 @@ impl App {
         });
         self.t = i18n::strings(&cfg.language);
         self.tray.set_dnd(cfg.notify.dnd);
+        self.tray.set_white(cfg.tray_white);
         self.status = vec![(false, None); cfg.servers.len()];
         let _ = self.worker.send(UiCommand::Apply(
             cfg.clone(),

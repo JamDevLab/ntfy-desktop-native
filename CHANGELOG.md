@@ -4,6 +4,16 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- White tray icon for dark taskbars (Settings > Appearance, on by default); the colored logo stays available. While not connected the icon is also faded.
+
+### Fixed
+
+- The installer and the uninstaller now end a running copy first; before, it could keep running in the tray and block the update.
+
 ## [1.0.1] - 2026-12-19
 
 ### Fixed

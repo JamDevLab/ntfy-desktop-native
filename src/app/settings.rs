@@ -332,6 +332,10 @@ impl App {
                                 .on_hover_text(t.resize_handle_hint);
                             ui.end_row();
                             ui.label("");
+                            ui.checkbox(&mut d.cfg.tray_white, t.tray_white)
+                                .on_hover_text(t.tray_white_hint);
+                            ui.end_row();
+                            ui.label("");
                             if ui.button(t.reset_size).clicked() {
                                 reset_size = true;
                             }

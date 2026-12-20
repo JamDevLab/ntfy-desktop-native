@@ -1,10 +1,11 @@
 #!/bin/sh
-# Regenerates assets/icon-*.png and assets/icon.ico from docs/icon.svg (needs rsvg-convert and python3).
+# Regenerates assets/icon-*.png and assets/icon.ico from docs/icon.svg, assets/tray-white-32.png from docs/tray-icon.svg (needs rsvg-convert and python3).
 set -e
 cd "$(dirname "$0")/.."
 for s in 16 32 48 64 256; do
   rsvg-convert -w "$s" -h "$s" docs/icon.svg -o "assets/icon-$s.png"
 done
+rsvg-convert -w 32 -h 32 docs/tray-icon.svg -o assets/tray-white-32.png
 # PNG-in-ICO (valid since Windows Vista): 6 byte header, 16 byte entry per image, then the PNGs.
 python3 - <<'PY'
 import struct

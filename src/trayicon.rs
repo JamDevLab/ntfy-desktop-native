@@ -1,4 +1,4 @@
-//! The tray icon for a state: the logo, grey while not connected, a red dot at the bottom right
+//! The tray icon for a state: the logo, grey and faded while not connected, a red dot at the bottom right
 //! for a server problem and a red badge with the unread number at the top right.
 
 const RED: [u8; 3] = [0xd1, 0x3b, 0x3b];
@@ -84,6 +84,8 @@ pub fn compose(mut px: Vec<u8>, size: u32, state: &IconState) -> Vec<u8> {
         for p in px.as_chunks_mut::<4>().0 {
             let l = ((p[0] as u32 * 3 + p[1] as u32 * 6 + p[2] as u32) / 10) as u8;
             p[..3].fill(l);
+            // Fading too, so the white icon (already grey-free) still shows the state.
+            p[3] = (p[3] as u32 * 11 / 20) as u8;
         }
     }
     let s = size as f32;
@@ -147,6 +149,7 @@ mod tests {
     fn grey_removes_color() {
         let px = compose(teal(), SIZE, &state(true, false, 0));
         assert!(px.chunks(4).all(|p| p[0] == p[1] && p[1] == p[2]));
+        assert!(px.chunks(4).all(|p| p[3] < 0xff), "faded");
     }
 
     #[test]
