@@ -21,6 +21,13 @@ jobs:
             exit 1
           fi
 
+      - name: Check that the update signing key is set
+        run: |
+          if grep -q 'PUBLIC_KEY: &str = "PLACEHOLDER"' src/update.rs; then
+            echo "::error::PUBLIC_KEY in src/update.rs is still the placeholder"
+            exit 1
+          fi
+
   build:
     needs: check-version
     strategy:
@@ -93,6 +100,22 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Sign the Windows installer
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          if [ -z "$MINISIGN_SECRET_KEY" ]; then
+            echo "::error::Secret MINISIGN_SECRET_KEY is not set"
+            exit 1
+          fi
+          sudo apt-get install -y minisign
+          key="$RUNNER_TEMP/minisign.key"
+          (umask 077; printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key")
+          setup="$(ls dist/ntfy-desktop-native-*-windows-x64-setup.exe)"
+          # The app checks this trusted comment, so an old signed installer cannot be replayed.
+          minisign -S -s "$key" -t "file:$(basename "$setup")" -m "$setup"
+          rm -f "$key"
+          test -s "$setup.minisig"
       - name: Build checksums and notes
         working-directory: dist
         run: sha256sum ntfy-desktop-native-* > SHA256SUMS.txt

@@ -66,8 +66,15 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; In-app update: the app started the silent setup with /UPDATE=1 and has quit, so start it again.
+Filename: "{app}\{#ExeName}"; Flags: nowait; Check: IsAppUpdate
 
 [Code]
+function IsAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
 // Ends a running copy (it only hides to the tray on close) so its exe can be replaced or removed.
 procedure EndRunningApp;
 var
