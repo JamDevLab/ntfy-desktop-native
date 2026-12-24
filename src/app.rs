@@ -24,7 +24,7 @@ use ntfy_desktop_native::restart;
 use ntfy_desktop_native::sound;
 use ntfy_desktop_native::trayicon::{self, IconState};
 use ntfy_desktop_native::unread::Unread;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -134,9 +134,9 @@ pub struct App {
     /// Arrival time (egui clock) of messages still fading in, by message id. A message that
     /// arrives while the window is hidden is older than the fade by the time it shows.
     fresh: HashMap<String, f64>,
-    /// Clear in progress: start time and the topic being cleared (None = all). The cards slide
-    /// out and fade, their height collapses, then the messages go.
-    clearing: Option<(f64, Option<String>)>,
+    /// Clear in progress: start time and the ids of the messages being cleared; later ones stay.
+    /// The cards slide out and fade, their height collapses, then the messages go.
+    clearing: Option<(f64, HashSet<String>)>,
     download: Option<Download>,
     /// Newer release the worker found: version, release page. Shown until dismissed.
     update: Option<(String, String)>,
