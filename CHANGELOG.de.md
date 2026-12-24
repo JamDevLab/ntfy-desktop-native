@@ -6,6 +6,8 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
 ### Behoben
 
 - Gelöschte Nachrichten kommen nach einem Neuverbinden nicht zurück, und nach dem Leeren der Liste geht nichts verloren, was offline gesendet wurde.
@@ -13,6 +15,14 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Neuer Verbindungsversuch, wenn ein Server die Verbindung annimmt, aber nicht antwortet.
 - Ein beschädigtes Byte in der Verlaufsdatei leert nicht mehr den ganzen Verlauf.
 - „Nicht stören“ im Tray-Menü verwirft keine Einstellungen mehr, die du gerade bearbeitest.
+- Das Leeren der Liste löscht keine Nachrichten mehr, die während der Animation oder bei verstecktem Fenster ankommen.
+- Das Update aus der App heraus startet die neue Version mit demselben Ordner aus `--data-path`. Das wirkt ab dem nächsten Update.
+- Sehr lange Nachrichten mit vielen Klammern oder Links bremsen das Fenster nicht mehr aus.
+- Einstellungen und Verlauf überstehen einen Stromausfall während des Speicherns.
+
+### Sicherheit
+
+- „Bilder automatisch laden“ öffnet von sich aus keine Adressen im Heimnetz mehr, außer Anhänge auf dem ntfy-Server, von dem die Nachricht kam. Andere Bilder dort brauchen einen Klick.
 
 ## [1.1.0] - 2026-12-20
 
@@ -82,7 +92,8 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Toast-Text wird unter Linux maskiert, damit eine Nachricht kein Benachrichtigungs-Markup einschleusen kann.
 - Release-Builds nutzen `--locked`; `cargo-deb` ist auf eine genaue Version festgelegt.
 
-[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.1.0
 [1.0.1]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.1
 [1.0.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.0
