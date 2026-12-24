@@ -28,13 +28,18 @@ pub struct Cache {
     lines: usize,
     /// Messages kept; older ones drop out.
     limit: usize,
+    /// Id of the last message received per server URL. Kept apart from the history: with deleted
+    /// messages gone from it, resuming after its newest entry would fetch them again.
+    seen: HashMap<String, String>,
 }
 
 impl Cache {
     /// Reads the file; returns up to `limit` entries, newest first.
     /// A missing file is empty and a broken line is skipped, so this never fails.
     pub fn open(path: PathBuf, limit: usize) -> (Self, VecDeque<Entry>) {
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        // Lossy: one damaged byte must cost one line, not the whole history.
+        let text = std::fs::read(&path).unwrap_or_default();
+        let text = String::from_utf8_lossy(&text);
         crate::private::restrict(&path); // files of older versions were created world-readable
         let lines = text.lines().count();
         let mut entries: VecDeque<Entry> = text
@@ -44,7 +49,29 @@ impl Cache {
         entries.make_contiguous().reverse();
         let limit = self::limit(limit);
         entries.truncate(limit);
-        (Self { path, lines, limit }, entries)
+        let mut seen = newest_ids(&entries); // first start after an update: no file yet
+        let stored = std::fs::read(seen_path(&path)).unwrap_or_default();
+        seen.extend(serde_json::from_slice::<HashMap<_, _>>(&stored).unwrap_or_default());
+        let cache = Self {
+            path,
+            lines,
+            limit,
+            seen,
+        };
+        (cache, entries)
+    }
+
+    /// Where to resume per server URL: the last message received, even if deleted since.
+    pub fn seen(&self) -> HashMap<String, String> {
+        self.seen.clone()
+    }
+
+    fn save_seen(&self) -> std::io::Result<()> {
+        let path = seen_path(&self.path);
+        let tmp = path.with_extension("json.tmp");
+        // Not synced to disk: runs for every message, and `open` copes with a damaged file.
+        crate::private::write(&tmp, serde_json::to_string(&self.seen)?)?;
+        std::fs::rename(tmp, path)
     }
 
     pub fn append(&mut self, entry: &Entry) -> std::io::Result<()> {
@@ -59,7 +86,8 @@ impl Cache {
             .open(&self.path)?
             .write_all(line.as_bytes())?;
         self.lines += 1;
-        Ok(())
+        self.seen.insert(entry.server.clone(), entry.msg.id.clone());
+        self.save_seen()
     }
 
     /// The file is compacted once it holds twice the limit in lines.
@@ -87,8 +115,7 @@ impl Cache {
             text.push('\n');
         }
         let tmp = self.path.with_extension("jsonl.tmp");
-        crate::private::write(&tmp, text)?;
-        std::fs::rename(&tmp, &self.path)?;
+        crate::private::replace(&self.path, &tmp, text)?;
         self.lines = entries.len();
         Ok(())
     }
@@ -101,8 +128,12 @@ pub fn remove(entries: &mut VecDeque<Entry>, server: &str, id: &str) -> bool {
     entries.len() != before
 }
 
+fn seen_path(cache: &std::path::Path) -> PathBuf {
+    cache.with_extension("seen.json")
+}
+
 /// Newest message id per server URL; entries are newest first.
-pub fn newest_ids(entries: &VecDeque<Entry>) -> HashMap<String, String> {
+fn newest_ids(entries: &VecDeque<Entry>) -> HashMap<String, String> {
     let mut ids = HashMap::new();
     for e in entries {
         ids.entry(e.server.clone())
@@ -129,6 +160,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join(format!("{name}.jsonl"));
         let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(seen_path(&p));
         p
     }
 
@@ -143,6 +175,27 @@ mod tests {
         assert_eq!(loaded[0].msg.id, "m2");
         assert_eq!(loaded[1].msg.id, "m1");
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn resumes_after_the_last_message_even_when_it_was_deleted() {
+        let p = path("cache_seen");
+        let (mut c, _) = Cache::open(p.clone(), 100);
+        c.append(&entry("a", "m1")).unwrap();
+        c.append(&entry("a", "m2")).unwrap();
+        c.rewrite(&[entry("a", "m1")].into()).unwrap(); // m2 deleted
+        assert_eq!(c.seen()["a"], "m2");
+        assert_eq!(Cache::open(p.clone(), 100).0.seen()["a"], "m2");
+        std::fs::remove_file(seen_path(&p)).unwrap(); // as left by an older version
+        assert_eq!(Cache::open(p, 100).0.seen()["a"], "m1");
+    }
+
+    #[test]
+    fn invalid_utf8_costs_one_line() {
+        let p = path("cache_utf8");
+        let good = serde_json::to_string(&entry("a", "m1")).unwrap();
+        std::fs::write(&p, [b"\xff\xfe\n", good.as_bytes(), b"\n"].concat()).unwrap();
+        assert_eq!(Cache::open(p, 100).1.len(), 1);
     }
 
     #[test]

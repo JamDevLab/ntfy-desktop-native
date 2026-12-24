@@ -73,7 +73,7 @@ Es gibt auch eine einfache Linux-Binary, `ntfy-desktop-native-<version>-linux-x6
 
 Danach öffnest du die Einstellungen, trägst Server und Topics ein und speicherst.
 
-**Portable Nutzung**: Mit `--data-path <Ordner>` starten (zum Beispiel `ntfy-desktop-native.exe --data-path .\data`), dann liegen `config.toml`, der Nachrichtenverlauf und das Toast-Symbol in diesem Ordner statt in deinem Benutzerprofil. „Jetzt neu starten“ behält die Option. Passwörter und Tokens landen weiterhin im Passwort-Tresor des Systems, und der Autostart-Eintrag enthält die Option nicht.
+**Portable Nutzung**: Mit `--data-path <Ordner>` starten (zum Beispiel `ntfy-desktop-native.exe --data-path .\data`), dann liegen `config.toml`, der Nachrichtenverlauf und das Toast-Symbol in diesem Ordner statt in deinem Benutzerprofil. „Jetzt neu starten“ und das Update aus der App heraus behalten die Option. Passwörter und Tokens landen weiterhin im Passwort-Tresor des Systems, und der Autostart-Eintrag enthält die Option nicht.
 
 ## Entwicklung
 

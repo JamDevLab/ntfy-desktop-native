@@ -5,7 +5,7 @@ use ntfy_desktop_native::restart;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-fn data_path() -> Option<&'static PathBuf> {
+pub fn data_path() -> Option<&'static PathBuf> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| restart::data_path(std::env::args().skip(1)))
         .as_ref()

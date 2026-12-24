@@ -251,7 +251,13 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Always visible so the bar does not jump; clears only the selected topic.
                 if icon_button(ui, icon::BROOM, t.clear).clicked() && self.clearing.is_none() {
-                    self.clearing = Some((ui.input(|i| i.time), self.topic_filter.clone()));
+                    let ids = self
+                        .messages
+                        .iter()
+                        .filter(|e| self.topic_filter.as_ref().is_none_or(|f| *f == e.msg.topic))
+                        .map(|e| e.msg.id.clone())
+                        .collect();
+                    self.clearing = Some((ui.input(|i| i.time), ids));
                 }
                 ui.add(
                     input(&mut self.search)
@@ -292,13 +298,10 @@ impl App {
             self.apply_config(cfg);
         }
         let now = ui.input(|i| i.time);
-        if let Some((t0, topic)) = &self.clearing
+        if let Some((t0, ids)) = &self.clearing
             && now - t0 >= f64::from(theme::ANIM_FADE + theme::ANIM_PANEL)
         {
-            match topic {
-                Some(f) => self.messages.retain(|e| e.msg.topic != *f),
-                None => self.messages.clear(),
-            }
+            self.messages.retain(|e| !ids.contains(&e.msg.id));
             self.clearing = None;
             self.rewrite_cache();
         }
@@ -457,7 +460,7 @@ impl App {
                     let clear_t = self
                         .clearing
                         .as_ref()
-                        .filter(|(_, topic)| topic.as_ref().is_none_or(|f| *f == entry.msg.topic))
+                        .filter(|(_, ids)| ids.contains(&entry.msg.id))
                         .map(|(t0, _)| (now - t0) as f32);
                     let height_id = ui.make_persistent_id(("clear_height", &entry.msg.id));
                     if let Some(el) = clear_t
@@ -700,7 +703,12 @@ fn message_card(
                         None => {
                             // Only cards in view load, so a long history does not fetch everything.
                             // The worker call goes out once: the map holds Loading/Failed afterwards.
-                            let auto = cfg.auto_images && ui.is_rect_visible(ui.cursor());
+                            let auto = cfg.auto_images
+                                && ntfy_desktop_native::preview::auto_allowed(
+                                    &entry.server,
+                                    &a.url,
+                                )
+                                && ui.is_rect_visible(ui.cursor());
                             if auto {
                                 ui.ctx().request_repaint(); // `fire` keeps one command per frame
                             }

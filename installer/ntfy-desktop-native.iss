@@ -67,7 +67,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; In-app update: the app started the silent setup with /UPDATE=1 and has quit, so start it again.
-Filename: "{app}\{#ExeName}"; Flags: nowait; Check: IsAppUpdate
+Filename: "{app}\{#ExeName}"; Parameters: "{code:UpdateParams}"; Flags: nowait; Check: IsAppUpdate
 
 [Code]
 function IsAppUpdate: Boolean;
@@ -75,12 +75,25 @@ begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
+// The updated app keeps the data folder it was started with (--data-path).
+function UpdateParams(Param: String): String;
+begin
+  Result := ExpandConstant('{param:DATAPATH|}');
+  if Result = '' then
+    exit;
+  // A backslash before the closing quote would escape it, e.g. for D:\
+  if Result[Length(Result)] = '\' then
+    Result := Result + '.';
+  Result := '--data-path "' + Result + '"';
+end;
+
 // Ends a running copy (it only hides to the tray on close) so its exe can be replaced or removed.
+// No /T: an update is started by the app, so that would also end this setup.
 procedure EndRunningApp;
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#ExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#ExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(500); // give Windows a moment to release the file
 end;
 

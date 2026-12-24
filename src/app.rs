@@ -24,7 +24,7 @@ use ntfy_desktop_native::restart;
 use ntfy_desktop_native::sound;
 use ntfy_desktop_native::trayicon::{self, IconState};
 use ntfy_desktop_native::unread::Unread;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -134,9 +134,9 @@ pub struct App {
     /// Arrival time (egui clock) of messages still fading in, by message id. A message that
     /// arrives while the window is hidden is older than the fade by the time it shows.
     fresh: HashMap<String, f64>,
-    /// Clear in progress: start time and the topic being cleared (None = all). The cards slide
-    /// out and fade, their height collapses, then the messages go.
-    clearing: Option<(f64, Option<String>)>,
+    /// Clear in progress: start time and the ids of the messages being cleared; later ones stay.
+    /// The cards slide out and fade, their height collapses, then the messages go.
+    clearing: Option<(f64, HashSet<String>)>,
     download: Option<Download>,
     /// Newer release the worker found: version, release page. Shown until dismissed.
     update: Option<(String, String)>,
@@ -300,10 +300,9 @@ impl App {
         self.tray.set_dnd(cfg.notify.dnd);
         self.tray.set_white(cfg.tray_white);
         self.status = vec![(false, None); cfg.servers.len()];
-        let _ = self.worker.send(UiCommand::Apply(
-            cfg.clone(),
-            cache::newest_ids(&self.messages),
-        )); // worker gone only on shutdown
+        let _ = self
+            .worker
+            .send(UiCommand::Apply(cfg.clone(), self.cache.seen())); // worker gone only on shutdown
         if cache::limit(cfg.history_limit) != self.cache.limit() {
             self.cache.set_limit(cfg.history_limit);
             self.messages.truncate(self.cache.limit());
@@ -583,10 +582,9 @@ impl App {
     /// Restarts all subscriptions with the current settings, without saving or touching the draft.
     fn reconnect(&mut self) {
         self.status = vec![(false, None); self.cfg.servers.len()];
-        let _ = self.worker.send(UiCommand::Apply(
-            self.cfg.clone(),
-            cache::newest_ids(&self.messages),
-        )); // worker gone only on shutdown
+        let _ = self
+            .worker
+            .send(UiCommand::Apply(self.cfg.clone(), self.cache.seen())); // worker gone only on shutdown
     }
 
     /// Icon state and tooltip for the tray, from the connection status and the unread count.
@@ -642,7 +640,13 @@ impl eframe::App for App {
                 TrayCmd::ToggleDnd => {
                     let mut cfg = self.cfg.clone();
                     cfg.notify.dnd = !cfg.notify.dnd;
+                    let server_open = self.server_open.clone();
+                    let mut draft = std::mem::replace(&mut self.draft, Draft::from(&cfg));
+                    draft.cfg.notify.dnd = cfg.notify.dnd;
                     self.apply_config(cfg);
+                    // Settings being edited must survive a click in the tray menu.
+                    self.draft = draft;
+                    self.server_open = server_open;
                     self.notice = None;
                 }
                 TrayCmd::Quit => {
@@ -660,6 +664,11 @@ impl eframe::App for App {
             match ev {
                 WorkerEvent::Message { server, msg } => {
                     let entry = Entry { server, msg: *msg };
+                    // The server sends everything again when it no longer knows the last id.
+                    let known = |e: &Entry| e.server == entry.server && e.msg.id == entry.msg.id;
+                    if self.messages.iter().any(known) {
+                        continue;
+                    }
                     let entry_topic = entry.msg.topic.clone();
                     if let Err(e) = self.cache.append(&entry) {
                         eprintln!("message cache: {e}");

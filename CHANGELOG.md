@@ -6,6 +6,24 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
+### Fixed
+
+- Deleted messages no longer come back after a reconnect, and nothing sent while offline is missed after clearing the list.
+- A broken settings file is copied to `config.toml.broken` before the defaults replace it.
+- Reconnects when a server accepts the connection but does not answer.
+- A damaged byte in the history file no longer empties the whole history.
+- Switching Do not disturb in the tray menu keeps settings you are editing.
+- Clearing the list no longer deletes messages that arrive during the animation or while the window is hidden.
+- The in-app update starts the new version with the same `--data-path` folder. This works from the next update on.
+- Very long messages with many brackets or links no longer slow down the window.
+- Settings and history survive a power cut while they are being saved.
+
+### Security
+
+- "Load images automatically" no longer opens addresses in your home network on its own, except attachments on the ntfy server the message came from. Other images there need a click.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added
@@ -74,7 +92,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Toast text is escaped on Linux so a message cannot inject notification markup.
 - Release builds use `--locked`; `cargo-deb` is pinned to an exact version.
 
-[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.1.0
 [1.0.1]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.1
 [1.0.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.0

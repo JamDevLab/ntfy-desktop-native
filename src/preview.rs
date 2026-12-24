@@ -64,6 +64,12 @@ pub fn login_allowed(server: &str, url: &str) -> bool {
     same_host(server, url) && u.path().starts_with(&prefix)
 }
 
+/// True if an image may load without a click. Every loaded URL is a request a sender can trigger,
+/// so addresses in the local network need the click, except attachments on the message's own server.
+pub fn auto_allowed(server: &str, url: &str) -> bool {
+    !crate::ntfy::is_local_target(url) || login_allowed(server, url)
+}
+
 /// RGBA pixels of a PNG or JPEG, shrunk to at most 800x800: (width, height, pixels).
 pub fn decode(bytes: &[u8]) -> Result<(usize, usize, Vec<u8>), String> {
     let mut reader = image::ImageReader::new(Cursor::new(bytes))
@@ -175,6 +181,15 @@ mod tests {
         assert!(ext("https://image.tmdb.org/t/p/w600/poster.JPG?x=1").is_previewable());
         assert!(!ext("https://example.com/file.zip").is_previewable());
         assert!(!ext("https://example.com/").is_previewable());
+    }
+
+    #[test]
+    fn local_images_need_a_click_unless_on_the_own_server() {
+        let srv = "http://192.168.1.5:8080";
+        assert!(auto_allowed(srv, "http://192.168.1.5:8080/file/a.png"));
+        assert!(!auto_allowed(srv, "http://192.168.1.5:8080/topic/send?x"));
+        assert!(!auto_allowed(srv, "http://192.168.1.1/reboot.png"));
+        assert!(auto_allowed(srv, "https://image.example.com/a.png"));
     }
 
     #[test]
