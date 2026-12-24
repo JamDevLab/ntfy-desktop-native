@@ -76,11 +76,12 @@ begin
 end;
 
 // Ends a running copy (it only hides to the tray on close) so its exe can be replaced or removed.
+// No /T: an update is started by the app, so that would also end this setup.
 procedure EndRunningApp;
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#ExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#ExeName}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(500); // give Windows a moment to release the file
 end;
 
