@@ -94,7 +94,9 @@ fn link(r: &str) -> Option<(&str, &str, usize)> {
     Some((&rest[..close], &after[..end], 1 + close + 2 + end + 1))
 }
 
-fn special(r: &str) -> Option<(Span, usize)> {
+/// `may_link` is false when no complete link can follow; searching for one anyway would read the
+/// rest of the text again for every `[`.
+fn special(r: &str, may_link: bool) -> Option<(Span, usize)> {
     let styled = |text: &str, bold, italic, code| Span {
         text: text.into(),
         bold,
@@ -114,6 +116,9 @@ fn special(r: &str) -> Option<(Span, usize)> {
     {
         return Some((styled(&rest[..end], false, false, true), end + 2));
     }
+    if !may_link {
+        return None;
+    }
     if let Some((alt, _, n)) = r.strip_prefix('!').and_then(link) {
         return Some((styled(alt, false, false, false), n + 1));
     }
@@ -132,22 +137,22 @@ pub fn linkify(text: &str) -> Vec<Span> {
     };
     let mut out = Vec::new();
     let mut rest = text;
-    while let Some(start) = ["http://", "https://"]
-        .iter()
-        .filter_map(|p| rest.find(p))
-        .min()
-    {
+    while let Some((start, _)) = rest.match_indices("http").find(|(i, _)| {
+        let r = &rest[*i..];
+        r.starts_with("http://") || r.starts_with("https://")
+    }) {
         let tail = &rest[start..];
         let mut end = tail.find(char::is_whitespace).unwrap_or(tail.len());
+        let open = tail[..end].matches('(').count();
+        let mut close = tail[..end].matches(')').count();
         loop {
             let url = &tail[..end];
-            let unbalanced =
-                url.ends_with(')') && url.matches(')').count() > url.matches('(').count();
-            if unbalanced || url.ends_with(['.', ',', ';', ':', '!', '?']) {
-                end -= 1; // all trimmed chars are ASCII
-            } else {
+            if url.ends_with(')') && close > open {
+                close -= 1;
+            } else if !url.ends_with(['.', ',', ';', ':', '!', '?']) {
                 break;
             }
+            end -= 1; // all trimmed chars are ASCII
         }
         let url = &tail[..end];
         let scheme = if url.starts_with("https://") { 8 } else { 7 };
@@ -176,8 +181,10 @@ fn inline(s: &str) -> Vec<Span> {
     let mut out = Vec::new();
     let mut plain = String::new();
     let mut rest = s;
+    let last_link = s.rfind(')').and_then(|end| s[..end].rfind("]("));
     while let Some(c) = rest.chars().next() {
-        if let Some((span, n)) = special(rest) {
+        let may_link = last_link.is_some_and(|last| s.len() - rest.len() < last);
+        if let Some((span, n)) = special(rest, may_link) {
             out.extend(linkify(&std::mem::take(&mut plain)));
             out.push(span);
             rest = &rest[n..];
@@ -315,6 +322,23 @@ mod tests {
         let s = spans("2 * 3 * 4 und **offen äö `x");
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].text, "2 * 3 * 4 und **offen äö `x");
+    }
+
+    #[test]
+    fn hostile_text_is_parsed_in_linear_time() {
+        let n = 200_000;
+        let started = std::time::Instant::now();
+        for text in [
+            "[".repeat(n),
+            format!("{}](x", "[".repeat(n)),
+            format!("http://a{}", ")".repeat(n)),
+            "https://a.b ".repeat(n / 12),
+        ] {
+            let joined: String = spans(&text).into_iter().map(|s| s.text).collect();
+            assert_eq!(joined, text.trim_end_matches('\n'));
+        }
+        // Milliseconds when linear, minutes when quadratic.
+        assert!(started.elapsed().as_secs() < 5);
     }
 
     #[test]
