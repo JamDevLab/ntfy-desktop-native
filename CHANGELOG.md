@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Fixed
+
+- Deleted messages no longer come back after a reconnect, and nothing sent while offline is missed after clearing the list.
+- A broken settings file is copied to `config.toml.broken` before the defaults replace it.
+- Reconnects when a server accepts the connection but does not answer.
+- A damaged byte in the history file no longer empties the whole history.
+- Switching Do not disturb in the tray menu keeps settings you are editing.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added

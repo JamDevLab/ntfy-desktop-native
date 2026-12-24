@@ -6,6 +6,14 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Behoben
+
+- Gelöschte Nachrichten kommen nach einem Neuverbinden nicht zurück, und nach dem Leeren der Liste geht nichts verloren, was offline gesendet wurde.
+- Eine fehlerhafte Einstellungsdatei wird nach `config.toml.broken` kopiert, bevor die Standardwerte sie ersetzen.
+- Neuer Verbindungsversuch, wenn ein Server die Verbindung annimmt, aber nicht antwortet.
+- Ein beschädigtes Byte in der Verlaufsdatei leert nicht mehr den ganzen Verlauf.
+- „Nicht stören“ im Tray-Menü verwirft keine Einstellungen mehr, die du gerade bearbeitest.
+
 ## [1.1.0] - 2026-12-20
 
 ### Hinzugefügt
