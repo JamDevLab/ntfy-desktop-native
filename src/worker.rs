@@ -629,13 +629,18 @@ async fn stream_once(
     backoff: &mut Backoff,
 ) -> (String, Option<u16>) {
     let now = chrono::Utc::now().timestamp();
-    let started = std::time::Instant::now();
     // 60 s margin for clock skew between us and the server.
     let connected_at = now - 60;
-    let mut resp = match req.send().await.and_then(|r| r.error_for_status()) {
+    // Without a limit, a server that accepts the connection but never answers would block forever.
+    let answer = match tokio::time::timeout(Duration::from_secs(30), req.send()).await {
+        Ok(r) => r,
+        Err(_) => return ("no answer from server (timeout)".into(), None),
+    };
+    let mut resp = match answer.and_then(|r| r.error_for_status()) {
         Ok(r) => r,
         Err(e) => return (e.to_string(), e.status().map(|s| s.as_u16())),
     };
+    let started = std::time::Instant::now();
     backoff.reset();
     // A quiet topic has no message id yet; without this, a reconnect after standby would
     // skip everything sent while we were away.

@@ -15,7 +15,7 @@ mod winapp;
 mod worker;
 
 use eframe::egui;
-use ntfy_desktop_native::cache::{self, Cache};
+use ntfy_desktop_native::cache::Cache;
 use ntfy_desktop_native::config::{Config, DEFAULT_WINDOW, MIN_WINDOW, WindowGeom, WindowMode};
 use ntfy_desktop_native::restart;
 
@@ -39,7 +39,11 @@ fn main() -> eframe::Result {
     let (cfg, notice) = match Config::load(&cfg_path) {
         Ok(c) => (c, None),
         Err(e) => (
-            Config::default(),
+            {
+                // Saving replaces the file, so keep the broken one for repair.
+                let _ = std::fs::copy(&cfg_path, cfg_path.with_extension("toml.broken"));
+                Config::default()
+            },
             Some(format!("{}: {e}", i18n::strings("auto").config_broken)),
         ),
     };
@@ -117,7 +121,7 @@ fn main() -> eframe::Result {
             }
             let (ev_tx, events) = std::sync::mpsc::channel();
             let (cache, messages) = Cache::open(paths::cache_path(), cfg.history_limit);
-            let since = cache::newest_ids(&messages);
+            let since = cache.seen();
             let worker = worker::spawn(cfg.clone(), since, ev_tx, cc.egui_ctx.clone());
             Ok(Box::new(app::App::new(app::Parts {
                 cfg,
