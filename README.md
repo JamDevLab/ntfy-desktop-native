@@ -71,7 +71,7 @@ There is also a plain Linux binary, `ntfy-desktop-native-<version>-linux-x64`. T
 
 Then open Settings, add your server and topics, and save.
 
-**Portable use**: start with `--data-path <folder>` (for example `ntfy-desktop-native.exe --data-path .\data`) to keep `config.toml`, the message history and the toast icon in that folder instead of your user profile. "Restart now" keeps the option. Passwords and tokens still go to the system credential store, and the autostart entry does not include the option.
+**Portable use**: start with `--data-path <folder>` (for example `ntfy-desktop-native.exe --data-path .\data`) to keep `config.toml`, the message history and the toast icon in that folder instead of your user profile. "Restart now" and the in-app update keep the option. Passwords and tokens still go to the system credential store, and the autostart entry does not include the option.
 
 ## Development
 

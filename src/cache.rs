@@ -69,6 +69,7 @@ impl Cache {
     fn save_seen(&self) -> std::io::Result<()> {
         let path = seen_path(&self.path);
         let tmp = path.with_extension("json.tmp");
+        // Not synced to disk: runs for every message, and `open` copes with a damaged file.
         crate::private::write(&tmp, serde_json::to_string(&self.seen)?)?;
         std::fs::rename(tmp, path)
     }
@@ -114,8 +115,7 @@ impl Cache {
             text.push('\n');
         }
         let tmp = self.path.with_extension("jsonl.tmp");
-        crate::private::write(&tmp, text)?;
-        std::fs::rename(&tmp, &self.path)?;
+        crate::private::replace(&self.path, &tmp, text)?;
         self.lines = entries.len();
         Ok(())
     }

@@ -397,6 +397,11 @@ async fn install_update(version: String, client: reqwest::Client, ui: Ui) {
             .map_err(|e| e.to_string())?;
         std::process::Command::new(&path)
             .args(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"])
+            .args(crate::paths::data_path().and_then(|p| {
+                // Absolute: the setup starts the new version from another folder.
+                let p = std::path::absolute(p).ok()?;
+                Some(format!("/DATAPATH={}", p.display()))
+            }))
             .spawn()
             .map_err(|e| format!("could not start the installer: {e}"))?;
         Ok(())
@@ -590,7 +595,8 @@ async fn download_attachment(
                 }
                 file.write_all(&chunk).await.map_err(|e| e.to_string())?;
             }
-            file.flush().await.map_err(|e| e.to_string())
+            file.flush().await.map_err(|e| e.to_string())?;
+            file.sync_all().await.map_err(|e| e.to_string())
         }
         .await;
         match copy {

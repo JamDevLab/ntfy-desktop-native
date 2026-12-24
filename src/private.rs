@@ -40,6 +40,14 @@ pub fn write(path: &Path, data: impl AsRef<[u8]>) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Replaces `path` in one step, so a crash or power cut leaves either the old or the new file.
+/// The data must be on disk before the rename: some file systems store the rename first.
+pub fn replace(path: &Path, tmp: &Path, data: impl AsRef<[u8]>) -> std::io::Result<()> {
+    write(tmp, data)?;
+    OpenOptions::new().write(true).open(tmp)?.sync_all()?;
+    std::fs::rename(tmp, path)
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
