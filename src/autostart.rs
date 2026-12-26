@@ -47,7 +47,8 @@ fn desktop_entry(exe: &str) -> Result<String, String> {
         return Err(format!("unsupported character in path {exe}"));
     }
     Ok(format!(
-        "[Desktop Entry]\nType=Application\nName={NAME}\nExec=\"{exe}\" --minimized\n"
+        "[Desktop Entry]\nType=Application\nName={NAME}\nExec=\"{}\" --minimized\n",
+        exe.replace('%', "%%") // a single % starts a field code
     ))
 }
 
@@ -60,5 +61,11 @@ mod tests {
         let e = desktop_entry("/opt/my apps/ntfy").unwrap();
         assert!(e.contains("Exec=\"/opt/my apps/ntfy\" --minimized\n"));
         assert!(desktop_entry("/opt/a\"b").is_err());
+    }
+
+    #[test]
+    fn percent_signs_are_not_field_codes() {
+        let e = desktop_entry("/opt/100%free/ntfy").unwrap();
+        assert!(e.contains("Exec=\"/opt/100%%free/ntfy\""));
     }
 }

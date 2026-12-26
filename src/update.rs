@@ -9,7 +9,7 @@ use serde::Deserialize;
 pub const LATEST_URL: &str =
     "https://api.github.com/repos/JamDevLab/ntfy-desktop-native/releases/latest";
 /// Minisign public key (the base64 line of the `.pub` file) that signs the release installers.
-/// PLACEHOLDER until the maintainer generates the key pair; CI refuses to release with it.
+/// CI refuses to release while this is PLACEHOLDER (a fork without its own key pair).
 /// Changing it breaks updating for every installed version.
 pub const PUBLIC_KEY: &str = "RWSgyRWP3Nn40cbW4tFRJ1otPhxyMJRcEbg8kwr2BgbmBFAFbsJLGAso";
 const DOWNLOAD_BASE: &str = "https://github.com/JamDevLab/ntfy-desktop-native/releases/download";

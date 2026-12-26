@@ -17,6 +17,7 @@ use ntfy_desktop_native::cache::{self, Cache, Entry};
 use ntfy_desktop_native::config::{Config, PinOp, Server, WindowGeom, apply_pin_op, split_pinned};
 use ntfy_desktop_native::config::{DEFAULT_WINDOW, WindowMode};
 use ntfy_desktop_native::emoji::split_tags;
+use ntfy_desktop_native::filter::NotifySettings;
 use ntfy_desktop_native::markdown::{self, Block, Span};
 use ntfy_desktop_native::ntfy::{PublishOpts, is_http_url, is_safe_link};
 use ntfy_desktop_native::popup;
@@ -117,6 +118,8 @@ pub struct App {
     pub_target: usize,
     pub_text: String,
     pub_sending: bool,
+    /// The text on its way; the field stays editable meanwhile.
+    pub_sent: String,
     pub_error: Option<String>,
     /// Advanced send row (title, priority, tags, markdown); its values survive collapsing.
     pub_more: bool,
@@ -265,6 +268,7 @@ impl App {
             pub_target: 0,
             pub_text: String::new(),
             pub_sending: false,
+            pub_sent: String::new(),
             pub_error: None,
             // Dev only: NTFY_DEBUG_MORE=1 starts with the advanced send rows open.
             pub_more: cfg!(debug_assertions) && std::env::var_os("NTFY_DEBUG_MORE").is_some(),
@@ -291,11 +295,28 @@ impl App {
         }
     }
 
+    /// Saves and applies the settings form, then starts it afresh from the result.
     fn apply_config(&mut self, cfg: Config) {
-        self.notice = Some(match cfg.save(&self.cfg_path) {
-            Ok(()) => self.t.saved.to_string(),
-            Err(e) => format!("{}: {e}", self.t.save_failed),
-        });
+        self.activate(cfg);
+        self.notice.get_or_insert_with(|| self.t.saved.to_string());
+        self.draft = Draft::from(&self.cfg);
+        // Same length as the draft's servers, or the settings tab indexes out of bounds.
+        self.server_open.resize(self.cfg.servers.len(), true);
+    }
+
+    /// Changes notification settings from outside the form (tray, topic menu). The same change
+    /// goes into the draft, so settings being edited survive it.
+    fn apply_notify(&mut self, change: impl Fn(&mut NotifySettings)) {
+        change(&mut self.draft.cfg.notify);
+        let mut cfg = self.cfg.clone();
+        change(&mut cfg.notify);
+        self.activate(cfg);
+    }
+
+    /// Saves `cfg` and puts it to use; the notice is the error or empty.
+    fn activate(&mut self, cfg: Config) {
+        let saved = cfg.save(&self.cfg_path);
+        self.notice = saved.err().map(|e| format!("{}: {e}", self.t.save_failed));
         self.t = i18n::strings(&cfg.language);
         self.tray.set_dnd(cfg.notify.dnd);
         self.tray.set_white(cfg.tray_white);
@@ -308,9 +329,6 @@ impl App {
             self.messages.truncate(self.cache.limit());
             self.rewrite_cache();
         }
-        self.draft = Draft::from(&cfg);
-        // Same length as the draft's servers, or the settings tab indexes out of bounds.
-        self.server_open.resize(cfg.servers.len(), true);
         self.cfg = cfg;
     }
 
@@ -638,16 +656,8 @@ impl eframe::App for App {
                 }
                 TrayCmd::Reconnect => self.reconnect(),
                 TrayCmd::ToggleDnd => {
-                    let mut cfg = self.cfg.clone();
-                    cfg.notify.dnd = !cfg.notify.dnd;
-                    let server_open = self.server_open.clone();
-                    let mut draft = std::mem::replace(&mut self.draft, Draft::from(&cfg));
-                    draft.cfg.notify.dnd = cfg.notify.dnd;
-                    self.apply_config(cfg);
-                    // Settings being edited must survive a click in the tray menu.
-                    self.draft = draft;
-                    self.server_open = server_open;
-                    self.notice = None;
+                    let dnd = !self.cfg.notify.dnd;
+                    self.apply_notify(|n| n.dnd = dnd);
                 }
                 TrayCmd::Quit => {
                     self.save_geometry();
@@ -698,6 +708,13 @@ impl eframe::App for App {
                     if let Some(s) = self.status.get_mut(server) {
                         *s = (connected, error);
                     }
+                    if connected && let Some(s) = self.cfg.servers.get(server) {
+                        // The same 60 s for clock skew as in the worker.
+                        let start = chrono::Utc::now().timestamp() - 60;
+                        if let Err(e) = self.cache.connected(&s.url, start) {
+                            eprintln!("message cache: {e}");
+                        }
+                    }
                 }
                 WorkerEvent::ShowWindow => self.show_window(ctx, None),
                 WorkerEvent::Copy(text) => ctx.copy_text(text),
@@ -746,7 +763,9 @@ impl eframe::App for App {
                     self.pub_sending = false;
                     match result {
                         Ok(()) => {
-                            self.pub_text.clear();
+                            if self.pub_text == self.pub_sent {
+                                self.pub_text.clear(); // else a new text was typed meanwhile
+                            }
                             self.pub_error = None;
                             // Show "All" so the sent message is visible whatever topic was selected.
                             self.topic_filter = None;

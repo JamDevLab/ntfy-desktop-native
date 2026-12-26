@@ -114,6 +114,32 @@ pub fn hover_fill(dark: bool) -> Color32 {
     }
 }
 
+/// State and accent colors as text. The constants above are for fills, dots and stripes, where
+/// 3:1 is enough; as text they miss 4.5:1 in one of the themes.
+pub fn ok_text(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(0x56, 0xc2, 0x71)
+    } else {
+        Color32::from_rgb(0x1d, 0x74, 0x33)
+    }
+}
+
+pub fn bad_text(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(0xff, 0x8a, 0x8a)
+    } else {
+        Color32::from_rgb(0xb5, 0x2b, 0x2b)
+    }
+}
+
+pub fn accent_text(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(0x6c, 0xc9, 0xb3)
+    } else {
+        Color32::from_rgb(0x26, 0x69, 0x5b)
+    }
+}
+
 pub fn muted(dark: bool) -> Color32 {
     if dark {
         Color32::from_gray(160)
@@ -154,11 +180,7 @@ fn visuals(dark: bool) -> Visuals {
     };
     v.selection.bg_fill = ACCENT;
     v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
-    v.hyperlink_color = if dark {
-        Color32::from_rgb(0x6c, 0xc9, 0xb3)
-    } else {
-        ACCENT
-    };
+    v.hyperlink_color = accent_text(dark);
     let r = CornerRadius::same(CONTROL_RADIUS);
     for w in [
         &mut v.widgets.noninteractive,
@@ -268,5 +290,45 @@ fn add_emoji_font(fonts: &mut egui::FontDefinitions) {
         // Right after the main text font: before the bundled monochrome emoji, but letters
         // still come from the text font.
         list.insert(1.min(list.len()), "color-emoji".into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn luminance(c: Color32) -> f32 {
+        let c = egui::Rgba::from(c); // linear, as WCAG wants it
+        0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b()
+    }
+
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn text_colors_reach_wcag_aa_on_every_surface() {
+        for dark in [true, false] {
+            let card = card_fill(dark);
+            let surfaces = [
+                visuals(dark).panel_fill,
+                card,
+                card.lerp_to_gamma(ACCENT, 0.12), // update notice
+                card.lerp_to_gamma(BAD, URGENT_TINT),
+            ];
+            for bg in surfaces {
+                for fg in [
+                    ok_text(dark),
+                    bad_text(dark),
+                    accent_text(dark),
+                    muted(dark),
+                ] {
+                    let ratio = contrast(fg, bg);
+                    assert!(ratio >= 4.5, "{fg:?} on {bg:?}: {ratio}");
+                }
+            }
+        }
+        assert!(contrast(ON_ACCENT, ACCENT) >= 4.5);
     }
 }

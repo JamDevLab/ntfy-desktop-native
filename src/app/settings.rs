@@ -95,6 +95,8 @@ impl App {
                                     ),
                                 );
                             }
+                            // The dot's meaning for screen readers, not only on hover.
+                            let name = format!("{name}, {state}");
                             let head = head
                                 .response
                                 .on_hover_text(state)
@@ -106,35 +108,42 @@ impl App {
                                 *open = !*open;
                             }
                             reveal(ui, ("server_card", i), *open, |ui| {
-                                ui.label(t.server_name);
+                                let label = ui.label(t.server_name).id;
                                 ui.add(
                                     input(&mut server.name)
                                         .hint_text(t.server_name_hint)
                                         .desired_width(f32::INFINITY),
-                                );
-                                ui.label(t.server_url);
-                                ui.add(input(&mut server.url).desired_width(f32::INFINITY));
-                                ui.label(t.topics_hint);
+                                )
+                                .labelled_by(label);
+                                let label = ui.label(t.server_url).id;
+                                ui.add(input(&mut server.url).desired_width(f32::INFINITY))
+                                    .labelled_by(label);
+                                let label = ui.label(t.topics_hint).id;
                                 ui.add(
                                     input(topics)
                                         .hint_text("alerts, backups")
                                         .desired_width(f32::INFINITY),
-                                );
-                                ui.label(t.username);
+                                )
+                                .labelled_by(label);
+                                let label = ui.label(t.username).id;
                                 ui.add(
                                     input(&mut server.username)
                                         .hint_text(t.username_hint)
                                         .desired_width(f32::INFINITY),
-                                );
-                                ui.label(t.secret);
+                                )
+                                .labelled_by(label);
+                                let label = ui.label(t.secret).id;
                                 ui.add(
                                     input(secret)
                                         .password(true)
                                         .hint_text(if has_secret { t.secret_saved } else { "" })
                                         .desired_width(f32::INFINITY),
-                                );
+                                )
+                                .labelled_by(label);
                                 if let Some((false, Some(err))) = self.status.get(i) {
-                                    ui.label(RichText::new(err).color(theme::BAD).small());
+                                    ui.label(
+                                        RichText::new(err).color(theme::bad_text(dark)).small(),
+                                    );
                                 }
                                 ui.horizontal(|ui| {
                                     if ui.button(t.remove).clicked() {
@@ -268,7 +277,7 @@ impl App {
                                     let bad = !sound::file_usable(path);
                                     let mut edit = input(&mut text).hint_text(t.sound_file_hint);
                                     if bad && !path.is_empty() {
-                                        edit = edit.text_color(theme::BAD);
+                                        edit = edit.text_color(theme::bad_text(dark));
                                     }
                                     let resp = ui.add_sized(
                                         [theme::SOUND_PATH_WIDTH, theme::CONTROL_HEIGHT],
@@ -360,7 +369,7 @@ impl App {
                                 let mut c = current.unwrap_or(theme::PRIORITY_COLORS[i]);
                                 let mut changed = ui.checkbox(&mut on, t.priorities[i]).changed();
                                 if on {
-                                    changed |= color_swatch(ui, &mut c);
+                                    changed |= color_swatch(ui, &mut c, t.priorities[i]);
                                 }
                                 ui.end_row();
                                 if changed {

@@ -6,6 +6,34 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-26
+
+### Behoben
+
+- Nachrichten an ein ruhiges Topic gehen nicht mehr verloren, wenn die App beim Senden geschlossen war: Ab der ersten Verbindung zu einem Server weiß sie, wo sie weitermachen muss.
+- Eine Nachricht gilt erst als gesendet, wenn der Server sie bestätigt. Bei einer `http://`-Adresse, die auf `https://` umleitet, meldete die App bisher Erfolg, obwohl nichts veröffentlicht wurde.
+- Text, den du eintippst, während eine Nachricht noch gesendet wird, wird nicht mehr gelöscht.
+- Das Stummschalten eines Topics verwirft keine Einstellungen mehr, die du gerade bearbeitest.
+- Eine durch einen Absturz abgeschnittene Zeile im Verlauf reißt die nächste Nachricht nicht mehr mit.
+- Nachrichten mit Steuerzeichen, etwa farbige Skriptausgaben, können ihre Benachrichtigung nicht mehr verlieren.
+- Legt ein Server direkt nach der Antwort auf, wächst die Pause zwischen den Verbindungsversuchen auf 30 s. Bisher fragte die App jede Sekunde nach.
+- Fehlermeldungen nennen die Ursache, zum Beispiel „Connection refused“.
+- Die Suche nach Updates läuft wie beschrieben einmal am Tag und nicht mehr zusätzlich nach jeder Änderung der Einstellungen. Ist GitHub nicht erreichbar, versucht die App es nach einer Stunde erneut.
+- Downloads mit sehr langen Namen schlagen unter Linux nicht mehr fehl und behalten ihre Dateiendung.
+- Die Bild-Schaltfläche erscheint nur noch bei PNG und JPEG, den Formaten, die die App anzeigen kann.
+- Das Ergebnis einer Schaltfläche in einer Benachrichtigung ist auch bei leerer Nachrichtenliste zu sehen.
+- Der Autostart unter Linux funktioniert auch aus einem Ordner mit `%` im Namen.
+- Fehler-, Erfolgs- und Linktexte sind in beiden Designs besser lesbar. Die Zahl der ungelesenen Nachrichten ist auch auf dem ausgewählten Topic sichtbar.
+- Einstellungsfelder, Farbfelder und der Serverstatus haben Namen für Screenreader.
+
+### Sicherheit
+
+- Schaltflächen, die `fritz.box`, `speedport.ip` oder Namen mit Endungen wie `.internal`, `.home` und `.corp` aufrufen, fragen jetzt erst nach, wie bei anderen Adressen im Heimnetz. Auch „Bilder automatisch laden“ ruft sie nicht mehr auf.
+- Eine Umleitung aus dem Internet ins Heimnetz war schon blockiert, die App meldete aber Erfolg. Jetzt zeigt sie einen Fehler.
+- Mehr Dateitypen, die etwas ausführen, installieren oder einbinden, bekommen `.download` angehängt, darunter `.pif`, `.msix`, `.url`, `.iso`, `.deb` und `.py`. Unsichtbare Zeichen, die eine Dateiendung verschleiern, werden entfernt.
+- Alle Felder einer Nachricht haben eine Größengrenze. Links und Schaltflächen darüber werden verworfen.
+- `serde_json` auf 1.0.157 aktualisiert, das behebt RUSTSEC-2026-0649 und RUSTSEC-2026-0650.
+
 ## [1.1.1] - 2026-12-25
 
 ### Behoben
@@ -92,7 +120,8 @@ Alle wichtigen Änderungen stehen hier. Das Format folgt [Keep a Changelog](http
 - Toast-Text wird unter Linux maskiert, damit eine Nachricht kein Benachrichtigungs-Markup einschleusen kann.
 - Release-Builds nutzen `--locked`; `cargo-deb` ist auf eine genaue Version festgelegt.
 
-[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.1.0
 [1.0.1]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.1
