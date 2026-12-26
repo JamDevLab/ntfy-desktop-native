@@ -186,6 +186,8 @@ async fn run(
             return;
         }
     };
+    // Kept across `Apply`, or every saved setting and mute would ask GitHub again.
+    let mut updates: Option<tokio::task::JoinHandle<()>> = None;
     loop {
         let mut tasks = tokio::task::JoinSet::new();
         for (i, server) in cfg.servers.iter().cloned().enumerate() {
@@ -198,8 +200,12 @@ async fn run(
                 ui.clone(),
             ));
         }
-        if cfg.update_check {
-            tasks.spawn(update_loop(client.clone(), ui.clone()));
+        if !cfg.update_check {
+            if let Some(u) = updates.take() {
+                u.abort();
+            }
+        } else if updates.is_none() {
+            updates = Some(tokio::spawn(update_loop(client.clone(), ui.clone())));
         }
         loop {
             match cmd_rx.recv().await {
@@ -253,7 +259,10 @@ async fn run(
                     tokio::spawn(install_update(version, client.clone(), ui.clone()));
                 }
                 Some(UiCommand::TestSound { priority, sound }) => {
-                    show_toast(&test_message(priority), ui.clone(), &sound);
+                    let mut msg = test_message(priority);
+                    let label = crate::i18n::strings(&ui.language).priority;
+                    msg.message = Some(format!("{label} {priority}"));
+                    show_toast(&msg, ui.clone(), &sound);
                 }
                 None => return, // UI closed
             }
@@ -310,11 +319,14 @@ async fn subscribe(
     }
 }
 
-/// Asks GitHub for the newest release at start and then every 24 h. Errors (offline, 404 while
-/// the repo is private, rate limit) are ignored: it is a courtesy, not a feature to fail at.
+/// Asks GitHub for the newest release at start and then every 24 h, after an error (offline,
+/// rate limit) every hour. Errors are not shown: it is a courtesy, not a feature to fail at.
 async fn update_loop(client: reqwest::Client, ui: Ui) {
     loop {
-        if let Some(r) = latest_release(&client).await
+        let release = latest_release(&client).await;
+        // Autostart often runs before the network is up; do not lose a whole day to that.
+        let hours = if release.is_some() { 24 } else { 1 };
+        if let Some(r) = release
             && update::is_newer(env!("CARGO_PKG_VERSION"), &r.version)
         {
             ui.send(WorkerEvent::UpdateAvailable {
@@ -322,7 +334,7 @@ async fn update_loop(client: reqwest::Client, ui: Ui) {
                 url: r.url,
             });
         }
-        tokio::time::sleep(Duration::from_secs(24 * 60 * 60)).await;
+        tokio::time::sleep(Duration::from_secs(hours * 60 * 60)).await;
     }
 }
 
@@ -349,7 +361,7 @@ async fn fetch_capped(client: &reqwest::Client, url: &str, max: usize) -> Result
     let mut resp = tokio::time::timeout(Duration::from_secs(30), client.get(url).send())
         .await
         .map_err(|_| "no response from server (timeout)".to_string())?
-        .map_err(|e| e.to_string())?;
+        .map_err(why)?;
     if resp.status() != reqwest::StatusCode::OK {
         return Err(format!("download failed: HTTP {}", resp.status()));
     }
@@ -361,7 +373,7 @@ async fn fetch_capped(client: &reqwest::Client, url: &str, max: usize) -> Result
     while let Some(chunk) = tokio::time::timeout(READ_TIMEOUT, resp.chunk())
         .await
         .map_err(|_| "no data from server (timeout)".to_string())?
-        .map_err(|e| e.to_string())?
+        .map_err(why)?
     {
         if out.len() + chunk.len() > max {
             return Err(too_big());
@@ -437,6 +449,49 @@ fn with_auth(
     }
 }
 
+/// Sends the POST and checks that the server returns the message it published. A 200 alone does
+/// not prove it: a 301 (http to https) turns the POST into a GET of the web page.
+async fn send_publish(req: reqwest::RequestBuilder) -> Result<(), String> {
+    let resp = req.send().await.and_then(|r| r.error_for_status());
+    let answer = read_capped(resp.map_err(why)?, 1024 * 1024, "unexpected answer").await?;
+    match serde_json::from_slice::<Message>(&answer) {
+        Ok(m) if m.event == "message" => Ok(()),
+        _ => {
+            Err("the server did not confirm the message; check the server address (https?)".into())
+        }
+    }
+}
+
+/// The error with its root cause: reqwest alone only says "error sending request".
+fn why(e: reqwest::Error) -> String {
+    let e = e.without_url(); // long, and the server is named next to the error anyway
+    let mut cause = std::error::Error::source(&e);
+    while let Some(next) = cause.and_then(|c| c.source()) {
+        cause = Some(next);
+    }
+    cause.map_or_else(|| e.to_string(), |c| format!("{e}: {c}"))
+}
+
+/// Reads a whole body of at most `max` bytes. The announced size can lie, so the limit is
+/// enforced while reading as well.
+async fn read_capped(
+    mut resp: reqwest::Response,
+    max: usize,
+    too_big: &str,
+) -> Result<Vec<u8>, String> {
+    if resp.content_length().is_some_and(|n| n > max as u64) {
+        return Err(too_big.to_string());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(why)? {
+        if bytes.len() + chunk.len() > max {
+            return Err(too_big.to_string());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
 /// POSTs the message as JSON to `<server>/`; it comes back through the subscription.
 async fn publish(
     server: Server,
@@ -455,12 +510,7 @@ async fn publish(
         .timeout(Duration::from_secs(15))
         .header("Content-Type", "application/json")
         .body(body);
-    let result = req
-        .send()
-        .await
-        .and_then(|r| r.error_for_status())
-        .map(drop)
-        .map_err(|e| e.to_string());
+    let result = send_publish(req).await;
     if result.is_err() {
         let mut sent = lock(&ui.sent);
         if let Some(i) = sent.iter().position(|e| *e == entry) {
@@ -484,8 +534,8 @@ async fn http_action(a: Action, client: reqwest::Client, ui: Ui) {
         if let Some(body) = &a.body {
             req = req.body(body.clone());
         }
-        let resp = req.send().await.map_err(|e| e.to_string())?;
-        resp.error_for_status().map(drop).map_err(|e| e.to_string())
+        let resp = req.send().await.and_then(|r| r.error_for_status());
+        resp.map(drop).map_err(why)
     }
     .await;
     ui.send(WorkerEvent::ActionDone {
@@ -506,23 +556,8 @@ async fn fetch_image(server: Option<Server>, url: String, client: reqwest::Clien
             let (secret, _) = load_secret(&s.url).await;
             req = with_auth(req, s.username.trim(), secret.as_deref());
         }
-        let mut resp = req.send().await.map_err(|e| e.to_string())?;
-        resp = resp.error_for_status().map_err(|e| e.to_string())?;
-        let too_big = || "image too large".to_string();
-        if resp
-            .content_length()
-            .is_some_and(|n| n > preview::MAX_BYTES as u64)
-        {
-            return Err(too_big());
-        }
-        let mut bytes = Vec::new();
-        // The announced size can lie, so the limit is enforced while reading.
-        while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
-            bytes.extend_from_slice(&chunk);
-            if bytes.len() > preview::MAX_BYTES {
-                return Err(too_big());
-            }
-        }
+        let resp = req.send().await.and_then(|r| r.error_for_status());
+        let bytes = read_capped(resp.map_err(why)?, preview::MAX_BYTES, "image too large").await?;
         tokio::task::spawn_blocking(move || preview::decode(&bytes))
             .await
             .map_err(|e| e.to_string())?
@@ -563,7 +598,7 @@ async fn download_attachment(
             .await
             .map_err(|_| "no response from server (timeout)".to_string())?
             .and_then(|r| r.error_for_status())
-            .map_err(|e| e.to_string())?;
+            .map_err(why)?;
         let too_big = || "file too large (limit 100 MB)".to_string();
         if resp
             .content_length()
@@ -587,7 +622,7 @@ async fn download_attachment(
             while let Some(chunk) = tokio::time::timeout(READ_TIMEOUT, resp.chunk())
                 .await
                 .map_err(|_| "no data from server (timeout)".to_string())?
-                .map_err(|e| e.to_string())?
+                .map_err(why)?
             {
                 size += chunk.len() as u64;
                 if size > download::MAX_BYTES {
@@ -644,10 +679,12 @@ async fn stream_once(
     };
     let mut resp = match answer.and_then(|r| r.error_for_status()) {
         Ok(r) => r,
-        Err(e) => return (e.to_string(), e.status().map(|s| s.as_u16())),
+        Err(e) => {
+            let status = e.status().map(|s| s.as_u16());
+            return (why(e), status);
+        }
     };
     let started = std::time::Instant::now();
-    backoff.reset();
     // A quiet topic has no message id yet; without this, a reconnect after standby would
     // skip everything sent while we were away.
     if since.is_none() {
@@ -674,7 +711,7 @@ async fn stream_once(
                 continue;
             }
             Err(_) => break ("no data from server (timeout)".into(), None),
-            Ok(Err(e)) => break (e.to_string(), None),
+            Ok(Err(e)) => break (why(e), None),
             Ok(Ok(None)) => break ("server closed the connection".into(), None),
             Ok(Ok(Some(c))) => c,
         };
@@ -699,6 +736,7 @@ async fn stream_once(
         }
     };
     flush_missed(&mut missed, ui);
+    backoff.connection_lasted(started.elapsed());
     out
 }
 
@@ -763,7 +801,8 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
     } else {
         body
     };
-    let click = msg.click.clone().filter(|u| is_safe_link(u));
+    let click = msg.click.as_deref().filter(|u| is_safe_link(u));
+    let click = click.map(|u| u.trim().to_string());
     let buttons: Vec<Action> = msg.buttons().into_iter().cloned().collect();
     // Own thread like on Linux: showing goes through COM, keep it off the async worker.
     #[cfg(windows)]
@@ -819,7 +858,7 @@ fn show_toast(msg: &Message, ui: Ui, sound: &str) {
             .appname(&app_name)
             .urgency(urgency)
             // Needed to report body clicks.
-            .action("default", "Open");
+            .action("default", crate::i18n::strings(&ui.language).open);
         for (i, a) in buttons.iter().enumerate() {
             n.action(&i.to_string(), &a.label);
         }
@@ -864,7 +903,7 @@ fn test_message(priority: u8) -> Message {
         event: "message".into(),
         topic: "test".into(),
         title: Some("Test".into()),
-        message: Some(format!("Priority {priority}")),
+        message: None,
         priority,
         tags: Vec::new(),
         click: None,
@@ -919,5 +958,61 @@ mod tests {
         .unwrap();
         assert!(take_sent(&sent, &msg));
         assert!(!take_sent(&sent, &msg)); // a second, foreign "hi" toasts again
+    }
+
+    /// Answers one request per canned response on 127.0.0.1, then closes. The client reaches it
+    /// as example.com, so it counts as a public host.
+    fn canned(answers: Vec<&'static str>) -> (reqwest::Client, String) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            for a in answers {
+                let (mut s, _) = listener.accept().unwrap();
+                let _ = s.read(&mut [0; 4096]);
+                let _ = s.write_all(a.as_bytes());
+            }
+        });
+        #[allow(deprecated)] // same provider as in main.rs
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(ntfy_desktop_native::ntfy::redirect_policy())
+            .resolve("example.com", addr)
+            .build()
+            .unwrap();
+        (client, format!("http://example.com:{}/", addr.port()))
+    }
+
+    fn block_on<T>(f: impl Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    #[test]
+    fn sent_only_when_the_server_returns_the_message() {
+        let send = |answers| {
+            let (client, url) = canned(answers);
+            block_on(send_publish(client.post(url).body("{}")))
+        };
+        let ok = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n\
+            {\"id\":\"a\",\"time\":1,\"event\":\"message\",\"topic\":\"t\"}\n";
+        assert_eq!(send(vec![ok]), Ok(()));
+        // http to https: the POST becomes a GET and the web page answers 200.
+        let moved = "HTTP/1.1 301 Moved\r\nConnection: close\r\nLocation: /app\r\n\r\n";
+        let page = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n<html></html>";
+        assert!(send(vec![moved, page]).is_err());
+    }
+
+    #[test]
+    fn a_blocked_redirect_is_an_error_with_its_reason() {
+        let (client, url) = canned(vec![
+            "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: http://192.168.1.1/x\r\n\r\n",
+        ]);
+        let e = why(block_on(client.get(url).send()).unwrap_err());
+        assert!(e.contains("local network"), "{e}");
     }
 }

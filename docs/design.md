@@ -31,6 +31,7 @@ All values live in `src/theme.rs`. This file names the tokens and gives the reas
 | Window and flyout radius (drawn by the OS) | none: borderless windows get the OS corners |
 | Status dot (settings cards, gear badge), priority stripe, resize grip | `STATUS_DOT`, `STRIPE_WIDTH`, `GRIP_SIZE` |
 | Brand and state colors, text on accent | `ACCENT`, `OK`, `WARN`, `BAD`, `URGENT`, `HIGH`, `ON_ACCENT` |
+| State and accent colors as text, per theme | `ok_text()`, `bad_text()`, `accent_text()` |
 | Text and surface colors per theme | `muted()`, `card_fill()`, `card_stroke()`, `visuals()` |
 
 ## Motion

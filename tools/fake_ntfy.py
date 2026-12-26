@@ -34,7 +34,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
         sys.stderr.write(f"POST {self.path} auth={self.headers.get('Authorization')} body={body!r}\n")
-        out = b"{}"
+        # The app takes a message for sent only if the server returns it, like ntfy does.
+        try: topic = json.loads(body)["topic"]
+        except (ValueError, KeyError): topic = "t"
+        out = json.dumps({"id": "pub1", "time": int(time.time()), "event": "message", "topic": topic}).encode()
         self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
     def do_GET(self):
         if self.path == "/img.png":  # 64x64 gradient, generated so no file is needed

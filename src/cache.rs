@@ -28,9 +28,12 @@ pub struct Cache {
     lines: usize,
     /// Messages kept; older ones drop out.
     limit: usize,
-    /// Id of the last message received per server URL. Kept apart from the history: with deleted
+    /// Id of the last message received per server URL, or the Unix time of the first connection
+    /// while there is none. Kept apart from the history: with deleted
     /// messages gone from it, resuming after its newest entry would fetch them again.
     seen: HashMap<String, String>,
+    /// The file ends in the middle of a line (crash or full disk while appending).
+    torn: bool,
 }
 
 impl Cache {
@@ -42,6 +45,7 @@ impl Cache {
         let text = String::from_utf8_lossy(&text);
         crate::private::restrict(&path); // files of older versions were created world-readable
         let lines = text.lines().count();
+        let torn = !text.is_empty() && !text.ends_with('\n');
         let mut entries: VecDeque<Entry> = text
             .lines()
             .filter_map(|l| serde_json::from_str(l).ok())
@@ -57,6 +61,7 @@ impl Cache {
             lines,
             limit,
             seen,
+            torn,
         };
         (cache, entries)
     }
@@ -74,17 +79,36 @@ impl Cache {
         std::fs::rename(tmp, path)
     }
 
+    /// Remembers the first connection to a server as the point to resume from until a message
+    /// arrives (ntfy takes a Unix time as well as an id). Without it, everything sent to a quiet
+    /// topic while the app is closed would be skipped at the next start.
+    pub fn connected(&mut self, server: &str, unix: i64) -> std::io::Result<()> {
+        if self.seen.contains_key(server) {
+            return Ok(());
+        }
+        if let Some(dir) = self.path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        self.seen.insert(server.to_string(), unix.to_string());
+        self.save_seen()
+    }
+
     pub fn append(&mut self, entry: &Entry) -> std::io::Result<()> {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let mut line = serde_json::to_string(entry)?;
         line.push('\n');
+        if self.torn {
+            line.insert(0, '\n'); // or both messages would be one broken line
+        }
+        self.torn = true; // until the write went through
         crate::private::options()
             .create(true)
             .append(true)
             .open(&self.path)?
             .write_all(line.as_bytes())?;
+        self.torn = false;
         self.lines += 1;
         self.seen.insert(entry.server.clone(), entry.msg.id.clone());
         self.save_seen()
@@ -117,6 +141,7 @@ impl Cache {
         let tmp = self.path.with_extension("jsonl.tmp");
         crate::private::replace(&self.path, &tmp, text)?;
         self.lines = entries.len();
+        self.torn = false;
         Ok(())
     }
 }
@@ -265,5 +290,33 @@ mod tests {
         let ids = newest_ids(&entries);
         assert_eq!(ids["a"], "m3");
         assert_eq!(ids["b"], "m2");
+    }
+
+    #[test]
+    fn a_line_cut_off_by_a_crash_does_not_swallow_the_next_message() {
+        let p = path("cache_torn");
+        let good = serde_json::to_string(&entry("a", "m1")).unwrap();
+        std::fs::write(&p, format!("{good}\n{}", &good[..good.len() / 2])).unwrap();
+        let (mut c, _) = Cache::open(p.clone(), 100);
+        c.append(&entry("a", "m2")).unwrap();
+        let ids: Vec<_> = Cache::open(p, 100)
+            .1
+            .into_iter()
+            .map(|e| e.msg.id)
+            .collect();
+        assert_eq!(ids, ["m2", "m1"]);
+    }
+
+    #[test]
+    fn a_server_without_messages_resumes_from_its_first_connection() {
+        let p = path("cache_quiet");
+        let (mut c, _) = Cache::open(p.clone(), 100);
+        c.connected("a", 1_700_000_000).unwrap();
+        c.connected("a", 1_700_009_999).unwrap(); // a later connect must not skip what is in between
+        let (mut c, _) = Cache::open(p, 100);
+        assert_eq!(c.seen()["a"], "1700000000");
+        c.append(&entry("a", "m1")).unwrap();
+        c.connected("a", 1_700_010_000).unwrap();
+        assert_eq!(c.seen()["a"], "m1");
     }
 }

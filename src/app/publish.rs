@@ -40,7 +40,7 @@ impl App {
             ui.label(
                 RichText::new(format!("{}: {e}", t.send_failed))
                     .small()
-                    .color(theme::BAD),
+                    .color(theme::bad_text(ui.visuals().dark_mode)),
             );
         }
         let open = self.pub_more;
@@ -141,6 +141,7 @@ impl App {
             let (server, topic, _) = targets[sel].clone();
             self.pub_sending = true;
             self.pub_error = None;
+            self.pub_sent.clone_from(&self.pub_text);
             let _ = self.worker.send(UiCommand::Publish {
                 server,
                 topic,

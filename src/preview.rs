@@ -11,12 +11,12 @@ const THUMB: u32 = 800;
 const MAX_SIDE: u32 = 4096;
 
 impl Attachment {
-    /// Whether to offer a preview button: an image of known-small or unknown size.
+    /// Whether to offer a preview button: a PNG or JPEG of known-small or unknown size.
     /// External attachments (`Attach:` header, e.g. from Seerr) carry no type; the file
     /// extension decides then. The worker's 2 MB read limit still applies.
     pub fn is_previewable(&self) -> bool {
         let image = match self.mime.as_deref() {
-            Some(m) => m.starts_with("image/"),
+            Some(m) => matches!(m.trim(), "image/png" | "image/jpeg"), // all `decode` reads
             None => {
                 let path = self.url.split(['?', '#']).next().unwrap_or("");
                 let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
@@ -207,5 +207,19 @@ mod tests {
         let sub = "https://example.com/ntfy/";
         assert!(login_allowed(sub, "https://example.com/ntfy/file/a.jpg"));
         assert!(!login_allowed(sub, "https://example.com/file/a.jpg"));
+    }
+
+    #[test]
+    fn only_formats_we_can_decode_are_offered() {
+        let att = |mime: &str| Attachment {
+            name: "a".into(),
+            url: "https://x/a".into(),
+            mime: Some(mime.into()),
+            size: None,
+        };
+        assert!(att("image/png").is_previewable());
+        assert!(att("image/jpeg").is_previewable());
+        assert!(!att("image/svg+xml").is_previewable());
+        assert!(!att("image/webp").is_previewable());
     }
 }

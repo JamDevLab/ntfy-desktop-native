@@ -119,6 +119,23 @@ pub fn is_http_url(url: &str) -> bool {
     lower.starts_with("https://") || lower.starts_with("http://")
 }
 
+/// Names a home or company resolver answers itself. `fritz.box` and `speedport.ip` are routers;
+/// `.box` alone is a public top-level domain.
+const LOCAL_SUFFIXES: [&str; 12] = [
+    "local",
+    "lan",
+    "home.arpa",
+    "localhost",
+    "localdomain",
+    "internal",
+    "intranet",
+    "home",
+    "corp",
+    "private",
+    "fritz.box",
+    "speedport.ip",
+];
+
 /// Whether the URL points at this machine or a private network, where a request could trigger
 /// something (router, NAS, smart home). Such targets need an explicit confirmation.
 // shortcut: a public DNS name that resolves to a private address is not caught; resolve and
@@ -140,7 +157,13 @@ pub fn is_local_target(url: &str) -> bool {
             || a.is_unspecified()
             || (s & 0xfe00) == 0xfc00 // unique local fc00::/7
             || (s & 0xffc0) == 0xfe80 // link-local fe80::/10
-            || a.to_ipv4_mapped().is_some_and(v4)
+            || a.to_ipv4().is_some_and(v4) // ::ffff:a.b.c.d and the old ::a.b.c.d
+            || nat64(a).is_some_and(v4)
+    }
+    fn nat64(a: Ipv6Addr) -> Option<Ipv4Addr> {
+        let o = a.octets();
+        (o[..12] == [0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0])
+            .then(|| Ipv4Addr::new(o[12], o[13], o[14], o[15]))
     }
     // The url crate also normalizes odd IPv4 spellings (2130706433, 0x7f.1) to dotted form.
     let Ok(u) = reqwest::Url::parse(url.trim()) else {
@@ -155,22 +178,25 @@ pub fn is_local_target(url: &str) -> bool {
         Err(_) => {
             let d = host.trim_end_matches('.').to_ascii_lowercase();
             !d.contains('.')
-                || ["local", "lan", "home.arpa", "localhost"]
+                || LOCAL_SUFFIXES
                     .iter()
                     .any(|s| d == *s || d.ends_with(&format!(".{s}")))
         }
     }
 }
 
-/// Redirect policy: never let a public target bounce the request into the local network.
+/// Redirect policy: never let a public target bounce the request into the local network. That is
+/// an error, not a stop: a stopped redirect comes back as a 3xx answer, which passes for success.
 pub fn redirect_policy() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|a| {
         let from_local = a
             .previous()
             .first()
             .is_none_or(|u| is_local_target(u.as_str()));
-        if a.previous().len() >= 10 || (!from_local && is_local_target(a.url().as_str())) {
-            a.stop()
+        if a.previous().len() >= 10 {
+            a.error("too many redirects")
+        } else if !from_local && is_local_target(a.url().as_str()) {
+            a.error("redirect into the local network blocked")
         } else {
             a.follow()
         }
@@ -203,6 +229,10 @@ const MAX_TITLE: usize = 1024;
 const MAX_TAGS: usize = 20;
 const MAX_TAG: usize = 64;
 const MAX_ACTIONS: usize = 3; // ntfy allows three
+const MAX_LABEL: usize = 256;
+const MAX_URL: usize = 8 * 1024;
+/// Ids and topics; ntfy uses 12 and at most 64 characters.
+const MAX_KEY: usize = 256;
 
 /// Cuts `s` to at most `max` bytes on a char boundary and marks the cut with "…".
 fn truncate(s: &mut String, max: usize) {
@@ -217,18 +247,58 @@ fn truncate(s: &mut String, max: usize) {
     s.push('…');
 }
 
+/// Drops control characters except newline and tab: D-Bus refuses a NUL and the XML of Windows
+/// toasts allows none of them, so one of these (colored script output) could cost the popup.
+fn strip_controls(s: &mut String) {
+    s.retain(|c| {
+        matches!(c, '\n' | '\t') || !(c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}'))
+    });
+}
+
+impl Action {
+    /// Whether the fields that must stay exact (a cut URL or body is a different request) fit.
+    fn fits(&self) -> bool {
+        let headers = self.headers.iter().map(|(k, v)| k.len() + v.len());
+        let rest = [&self.method, &self.body, &self.value]
+            .into_iter()
+            .flatten()
+            .map(String::len);
+        self.url.as_ref().is_none_or(|u| u.len() <= MAX_URL)
+            && self.action.len() + headers.chain(rest).sum::<usize>() <= MAX_BODY
+    }
+}
+
 impl Message {
-    /// Applies the field caps; called for everything that comes off the stream.
+    /// Applies the field caps; called for everything that comes off the stream. Text is cut,
+    /// links and buttons are dropped as a whole.
     fn clamp(&mut self) {
         if let Some(t) = &mut self.title {
+            strip_controls(t);
             truncate(t, MAX_TITLE);
         }
         if let Some(m) = &mut self.message {
+            strip_controls(m);
             truncate(m, MAX_BODY);
         }
         self.tags.truncate(MAX_TAGS);
-        self.tags.iter_mut().for_each(|t| truncate(t, MAX_TAG));
+        for t in &mut self.tags {
+            strip_controls(t);
+            truncate(t, MAX_TAG);
+        }
         self.actions.truncate(MAX_ACTIONS);
+        self.actions.retain(Action::fits);
+        for a in &mut self.actions {
+            strip_controls(&mut a.label);
+            truncate(&mut a.label, MAX_LABEL);
+        }
+        self.click.take_if(|u| u.len() > MAX_URL);
+        self.attachment.take_if(|a| a.url.len() > MAX_URL);
+        if let Some(a) = &mut self.attachment {
+            strip_controls(&mut a.name);
+        }
+        // An attachment name keeps its end: the extension decides how a download is saved.
+        self.attachment.take_if(|a| a.name.len() > MAX_TITLE);
+        self.content_type.take_if(|t| t.len() > MAX_LABEL);
     }
 }
 
@@ -249,6 +319,8 @@ impl LineBuffer {
             // open/keepalive events and malformed lines are skipped on purpose.
             if let Ok(mut msg) = serde_json::from_slice::<Message>(&line)
                 && msg.event == "message"
+                && msg.id.len() <= MAX_KEY
+                && msg.topic.len() <= MAX_KEY
             {
                 msg.clamp();
                 out.push(msg);
@@ -276,9 +348,12 @@ impl Backoff {
         Duration::from_secs(secs)
     }
 
-    /// Call once a connection is established.
-    pub fn reset(&mut self) {
-        self.attempt = 0;
+    /// Call when a connection ends. Only one that held for a while starts over at 1 s: a proxy or
+    /// captive portal that answers 200 and hangs up would otherwise be asked every second.
+    pub fn connection_lasted(&mut self, time: Duration) {
+        if time >= Duration::from_secs(30) {
+            self.attempt = 0;
+        }
     }
 }
 
@@ -557,7 +632,7 @@ mod tests {
         let mut b = Backoff::default();
         let secs: Vec<u64> = (0..8).map(|_| b.next_delay().as_secs()).collect();
         assert_eq!(secs, [1, 2, 4, 8, 16, 30, 30, 30]);
-        b.reset();
+        b.connection_lasted(Duration::from_secs(30));
         assert_eq!(b.next_delay().as_secs(), 1);
     }
 
@@ -580,5 +655,86 @@ mod tests {
             serde_json::json!({"topic": "t", "message": "hi", "title": "Größe",
                 "priority": 5, "tags": ["warning", "backup"], "markdown": true})
         );
+    }
+
+    #[test]
+    fn names_only_a_local_resolver_knows_are_local() {
+        for u in [
+            "http://fritz.box/",
+            "http://nas.fritz.box/",
+            "http://speedport.ip/",
+            "http://ha.internal/",
+            "http://pi.home/",
+            "http://pi.localdomain/",
+            "http://srv.intranet/",
+            "http://srv.corp/",
+            "http://[::127.0.0.1]/",
+            "http://[64:ff9b::192.168.1.1]/",
+        ] {
+            assert!(is_local_target(u), "{u}");
+        }
+        for u in [
+            "https://shop.box/",
+            "https://notfritz.box/",
+            "http://[64:ff9b::8.8.8.8]/",
+        ] {
+            assert!(!is_local_target(u), "{u}");
+        }
+    }
+
+    fn one(v: serde_json::Value) -> Option<Message> {
+        LineBuffer::default()
+            .push(format!("{v}\n").as_bytes())
+            .pop()
+    }
+
+    #[test]
+    fn oversized_links_and_buttons_are_dropped_not_cut() {
+        let long = format!("https://example.com/{}", "a".repeat(MAX_URL));
+        let m = one(
+            serde_json::json!({"id":"x","time":1,"event":"message","topic":"t",
+            "click":long,"attachment":{"name":"a","url":long},"actions":[
+                {"action":"view","label":"l".repeat(5000),"url":"https://a"},
+                {"action":"http","label":"big","url":"https://a","body":"b".repeat(MAX_BODY + 1)},
+                {"action":"view","label":"long","url":long}]}),
+        )
+        .unwrap();
+        assert_eq!((m.click, m.attachment), (None, None));
+        assert_eq!(m.actions.len(), 1);
+        assert!(m.actions[0].label.len() <= MAX_LABEL);
+        // The id goes into the next request URL, the topic into every list.
+        for key in ["id", "topic"] {
+            let mut v = serde_json::json!({"id":"x","time":1,"event":"message","topic":"t"});
+            v[key] = "a".repeat(5000).into();
+            assert!(one(v).is_none(), "{key}");
+        }
+    }
+
+    #[test]
+    fn control_characters_never_reach_a_notification() {
+        let m = one(
+            serde_json::json!({"id":"x","time":1,"event":"message","topic":"t",
+            "title":"a\u{0}b","message":"\u{1b}[31mred\u{1b}[0m\n\tnext",
+            "actions":[{"action":"copy","label":"o\u{7}k","value":"raw\u{1b}"}]}),
+        )
+        .unwrap();
+        assert_eq!(m.title.as_deref(), Some("ab"));
+        assert_eq!(m.message.as_deref(), Some("[31mred[0m\n\tnext"));
+        assert_eq!(m.actions[0].label, "ok");
+        assert_eq!(m.actions[0].value.as_deref(), Some("raw\u{1b}")); // copied as sent
+    }
+
+    #[test]
+    fn a_connection_that_drops_at_once_keeps_the_backoff_growing() {
+        let mut b = Backoff::default();
+        let secs: Vec<u64> = (0..3)
+            .map(|_| {
+                b.connection_lasted(Duration::from_millis(5));
+                b.next_delay().as_secs()
+            })
+            .collect();
+        assert_eq!(secs, [1, 2, 4]);
+        b.connection_lasted(Duration::from_secs(60));
+        assert_eq!(b.next_delay().as_secs(), 1);
     }
 }

@@ -6,6 +6,34 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-26
+
+### Fixed
+
+- Messages sent to a quiet topic while the app was closed are no longer missed: after the first connection to a server it knows where to resume.
+- A message counts as sent only when the server confirms it. With an `http://` address that redirects to `https://`, the app said "sent" although nothing was published.
+- Text you type while a message is still being sent is no longer deleted.
+- Muting a topic keeps settings you are editing.
+- A history line cut off by a crash no longer takes the next message with it.
+- Messages with control characters, such as colored script output, no longer risk losing their notification.
+- When a server hangs up right after answering, the wait between reconnects grows to 30 s. Before, it was asked every second.
+- Error messages name the cause, for example "Connection refused".
+- The update check runs once a day as described, no longer after every settings change as well. If GitHub cannot be reached, the app tries again after an hour.
+- Downloads with very long names no longer fail on Linux and keep their file extension.
+- The image button appears only for PNG and JPEG, the formats the app can show.
+- The result of a notification button also shows when the message list is empty.
+- Autostart on Linux works from a folder with `%` in its name.
+- Error, success and link text is easier to read in both themes. The unread number is visible on the selected topic.
+- Settings fields, color fields and the server state have names for screen readers.
+
+### Security
+
+- Buttons that call `fritz.box`, `speedport.ip` or names ending in `.internal`, `.home`, `.corp` and similar now ask first, like other addresses in your home network. "Load images automatically" leaves them alone too.
+- A redirect from the internet into your home network was already blocked, but the app reported success. It now shows an error.
+- More file types that run, install or mount something get `.download` appended, among them `.pif`, `.msix`, `.url`, `.iso`, `.deb` and `.py`. Invisible characters that disguise a file extension are removed.
+- All fields of a message have a size limit. Links and buttons above it are dropped.
+- `serde_json` updated to 1.0.157, which fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+
 ## [1.1.1] - 2026-12-25
 
 ### Fixed
@@ -92,7 +120,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 - Toast text is escaped on Linux so a message cannot inject notification markup.
 - Release builds use `--locked`; `cargo-deb` is pinned to an exact version.
 
-[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/JamDevLab/ntfy-desktop-native/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.1.0
 [1.0.1]: https://github.com/JamDevLab/ntfy-desktop-native/releases/tag/v1.0.1

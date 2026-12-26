@@ -48,6 +48,7 @@ impl App {
                     let chip = |text: String| RichText::new(text).size(theme::CHIP_SIZE);
                     // Hover is painted by `hover_fade` so it can fade; the menu inside keeps egui's.
                     let menu_hover = ui.visuals().widgets.hovered;
+                    let accent = ui.visuals().hyperlink_color;
                     let hover_fill = theme::hover_fill(ui.visuals().dark_mode);
                     let hovered = &mut ui.visuals_mut().widgets.hovered;
                     hovered.weak_bg_fill = egui::Color32::TRANSPARENT;
@@ -60,6 +61,7 @@ impl App {
                                 selected,
                                 chip(t.all_topics.into()),
                                 unread.total(),
+                                accent,
                             ));
                             if resp.clicked() {
                                 self.topic_filter = None;
@@ -75,6 +77,7 @@ impl App {
                                         selected,
                                         chip(label_of(topic)),
                                         unread.count(topic),
+                                        accent,
                                     )
                                     .sense(egui::Sense::click_and_drag()),
                                 )
@@ -135,7 +138,7 @@ impl App {
                             });
                             // Unread in the menu: the button gets the accent color like a selection.
                             if hidden.is_some() || unread.sum(more.iter().map(String::as_str)) > 0 {
-                                text = text.color(theme::ACCENT).strong();
+                                text = text.color(ui.visuals().hyperlink_color).strong();
                             }
                             let more_resp = hover_fade(ui, hover_fill, |ui| {
                                 ui.menu_button(text, |ui| {
@@ -163,6 +166,7 @@ impl App {
                                                                 selected,
                                                                 RichText::new(label_of(topic)),
                                                                 unread.count(topic),
+                                                                accent,
                                                             )
                                                             .min_size(size),
                                                         )
@@ -288,14 +292,13 @@ impl App {
             }
         }
         if let Some(topic) = toggle_mute {
-            let mut cfg = self.cfg.clone();
-            let muted = &mut cfg.notify.muted_topics;
-            if let Some(i) = muted.iter().position(|m| *m == topic) {
-                muted.remove(i);
-            } else {
-                muted.push(topic);
-            }
-            self.apply_config(cfg);
+            let mute = !self.cfg.notify.muted_topics.contains(&topic);
+            self.apply_notify(|n| {
+                n.muted_topics.retain(|m| *m != topic);
+                if mute {
+                    n.muted_topics.push(topic.clone());
+                }
+            });
         }
         let now = ui.input(|i| i.time);
         if let Some((t0, ids)) = &self.clearing
@@ -340,7 +343,7 @@ impl App {
                     });
                 });
                 if let Some(e) = &self.update_error {
-                    ui.colored_label(theme::WARN, format!("{}: {e}", t.update_failed));
+                    ui.colored_label(theme::bad_text(dark), format!("{}: {e}", t.update_failed));
                 }
             });
         }
@@ -380,13 +383,14 @@ impl App {
                             .file_name()
                             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                         ui.label(
-                            RichText::new(t.downloaded.replace("{}", &saved)).color(theme::OK),
+                            RichText::new(t.downloaded.replace("{}", &saved))
+                                .color(theme::ok_text(dark)),
                         );
                     }
                     Download::Failed(name, e) => {
                         ui.label(
                             RichText::new(format!("{name}: {} ({e})", t.download_failed))
-                                .color(theme::BAD),
+                                .color(theme::bad_text(dark)),
                         );
                     }
                 }
@@ -417,6 +421,18 @@ impl App {
                 self.notice = Some(format!("{}: {e}", self.t.save_failed));
             }
         }
+        if let Some((label, err)) = &self.action_result {
+            match err {
+                None => ui.label(
+                    RichText::new(format!("{label}: {}", t.action_done))
+                        .color(theme::ok_text(dark)),
+                ),
+                Some(e) => ui.label(
+                    RichText::new(format!("{label}: {} ({e})", t.action_failed))
+                        .color(theme::bad_text(dark)),
+                ),
+            };
+        }
         let visible: Vec<&Entry> = self
             .messages
             .iter()
@@ -434,16 +450,6 @@ impl App {
                 ui.label(RichText::new(text).color(theme::muted(dark)));
             });
             return;
-        }
-        if let Some((label, err)) = &self.action_result {
-            match err {
-                None => {
-                    ui.label(RichText::new(format!("{label}: {}", t.action_done)).color(theme::OK))
-                }
-                Some(e) => ui.label(
-                    RichText::new(format!("{label}: {} ({e})", t.action_failed)).color(theme::BAD),
-                ),
-            };
         }
         let mut fire = None;
         let mut delete = None;
@@ -531,13 +537,20 @@ impl App {
 }
 
 /// A topic chip with the unread number (accent colored) after the label, if there is any.
-fn chip_button<'a>(selected: bool, label: RichText, unread: usize) -> egui::Button<'a> {
+/// `accent` is the accent as text in the current theme.
+fn chip_button<'a>(
+    selected: bool,
+    label: RichText,
+    unread: usize,
+    accent: egui::Color32,
+) -> egui::Button<'a> {
     if unread == 0 {
         return egui::Button::selectable(selected, (label, egui::Atom::grow()));
     }
     let badge = RichText::new(ntfy_desktop_native::unread::badge(unread))
         .size(theme::CHIP_SIZE)
-        .color(theme::ACCENT)
+        // A selected chip is filled with the accent, where the same color would vanish.
+        .color(if selected { theme::ON_ACCENT } else { accent })
         .strong();
     egui::Button::selectable(selected, (label, egui::Atom::grow(), badge))
 }
@@ -724,7 +737,8 @@ fn message_card(
                         }
                         Some(Preview::Failed(e)) => {
                             ui.label(
-                                RichText::new(format!("{}: {e}", t.image_failed)).color(theme::BAD),
+                                RichText::new(format!("{}: {e}", t.image_failed))
+                                    .color(theme::bad_text(dark)),
                             );
                         }
                         Some(Preview::Ready(_)) => {}

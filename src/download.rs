@@ -5,38 +5,66 @@ use std::path::{Path, PathBuf};
 
 /// Larger attachments are refused (and a stream that exceeds it is cut off).
 pub const MAX_BYTES: u64 = 100 * 1024 * 1024;
-/// Longest file name we write, in characters; filesystems allow 255 bytes.
-const MAX_NAME_CHARS: usize = 120;
+/// Longest file name in bytes. Filesystems allow 255; the rest is for " (1)", ".download"
+/// and ".part".
+const MAX_NAME_BYTES: usize = 200;
 const FALLBACK: &str = "attachment";
 
 /// Device names Windows refuses as file names, with or without extension.
 fn is_reserved(stem: &str) -> bool {
-    let s = stem.to_ascii_uppercase();
-    matches!(s.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (s.len() == 4
-            && (s.starts_with("COM") || s.starts_with("LPT"))
-            && s.as_bytes()[3].is_ascii_digit()
-            && s.as_bytes()[3] != b'0')
+    let s = stem.trim_end().to_ascii_uppercase();
+    matches!(
+        s.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"]
+        .iter()
+        .filter_map(|p| s.strip_prefix(p))
+        // Windows counts the superscript digits as well.
+        .any(|n| {
+            matches!(
+                n,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+}
+
+/// Invisible characters that reorder or hide parts of a name ("invoice\u{202e}fdp.exe" reads
+/// "invoiceexe.pdf").
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+        | '\u{2060}'..='\u{206f}' | '\u{feff}')
+}
+
+/// Cuts `name` to `MAX_NAME_BYTES` but keeps its extension.
+fn shorten(name: &str) -> String {
+    if name.len() <= MAX_NAME_BYTES {
+        return name.to_string();
+    }
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if name.len() - i <= 32 => name.split_at(i),
+        _ => (name, ""),
+    };
+    let mut end = MAX_NAME_BYTES - ext.len();
+    while !stem.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{ext}", &stem[..end])
 }
 
 /// A file name that is safe to create inside a directory we choose: the server controls the
-/// input. Only the last path component stays; separators, `..`, control characters and the
-/// characters Windows forbids are dropped; no leading dots, trailing dots or spaces, no
+/// input. Only the last path component stays; separators, `..`, control and invisible characters
+/// and the characters Windows forbids are dropped; no leading dots, trailing dots or spaces, no
 /// reserved device names. Never empty.
 pub fn sanitize_file_name(raw: &str) -> String {
     let last = raw.rsplit(['/', '\\']).next().unwrap_or("");
     let mut name: String = last
         .chars()
-        .filter(|c| !c.is_control() && !"<>:\"|?*".contains(*c))
+        .filter(|c| !c.is_control() && !is_invisible(*c) && !"<>:\"|?*".contains(*c))
         .collect();
     while name.contains("..") {
         name = name.replace("..", ".");
     }
-    let name = name
-        .trim_start_matches(['.', ' '])
-        .chars()
-        .take(MAX_NAME_CHARS)
-        .collect::<String>();
+    let name = shorten(name.trim_matches(['.', ' ']));
     let name = name.trim_end_matches(['.', ' ']);
     if name.is_empty() {
         return FALLBACK.to_string();
@@ -49,11 +77,62 @@ pub fn sanitize_file_name(raw: &str) -> String {
     }
 }
 
-/// Extensions that run or install something when opened; the file gets ".download" appended so
+/// Extensions that run, install or mount something when opened; the file gets ".download" appended so
 /// a double click opens nothing by accident (rename to use it).
 const RISKY: &[&str] = &[
-    "exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jse", "wsf", "lnk", "reg",
-    "hta", "cpl", "jar", "desktop", "sh", "appimage",
+    "exe",
+    "msi",
+    "bat",
+    "cmd",
+    "com",
+    "scr",
+    "ps1",
+    "vbs",
+    "js",
+    "jse",
+    "wsf",
+    "lnk",
+    "reg",
+    "hta",
+    "cpl",
+    "jar",
+    "desktop",
+    "sh",
+    "appimage",
+    "pif",
+    "vbe",
+    "wsh",
+    "wsc",
+    "sct",
+    "msc",
+    "msp",
+    "msix",
+    "msixbundle",
+    "appx",
+    "appxbundle",
+    "appinstaller",
+    "application",
+    "scf",
+    "url",
+    "inf",
+    "chm",
+    "jnlp",
+    "gadget",
+    "diagcab",
+    "library-ms",
+    "search-ms",
+    "settingcontent-ms",
+    "ps1xml",
+    "py",
+    "pyw",
+    "iso",
+    "img",
+    "vhd",
+    "vhdx",
+    "deb",
+    "rpm",
+    "run",
+    "flatpakref",
 ];
 
 /// `name`, or `name.download` if its extension is in `RISKY`.
@@ -123,19 +202,22 @@ mod tests {
 
     #[test]
     fn reserved_windows_names_are_defused() {
-        for n in ["CON", "nul.txt", "Com1.log", "LPT9", "aux.tar.gz", "PRN"] {
+        for n in [
+            "CON",
+            "nul.txt",
+            "Com1.log",
+            "LPT9",
+            "aux.tar.gz",
+            "PRN",
+            "COM¹.txt",
+            "con .txt",
+        ] {
             let s = sanitize_file_name(n);
             assert!(s.starts_with('_'), "{n} -> {s}");
         }
         assert_eq!(sanitize_file_name("COM0.txt"), "COM0.txt");
         assert_eq!(sanitize_file_name("console.txt"), "console.txt");
         assert_eq!(sanitize_file_name("COM10"), "COM10");
-    }
-
-    #[test]
-    fn long_names_are_cut_by_characters() {
-        let s = sanitize_file_name(&"ä".repeat(500));
-        assert_eq!(s.chars().count(), MAX_NAME_CHARS);
     }
 
     #[test]
@@ -202,5 +284,55 @@ mod tests {
     #[test]
     fn part_file_sits_next_to_the_target() {
         assert_eq!(part_path(Path::new("/d/a.txt")), Path::new("/d/a.txt.part"));
+    }
+
+    #[test]
+    fn long_names_fit_the_filesystem_and_keep_their_extension() {
+        for raw in ["ä".repeat(500), "😀".repeat(200), "a".repeat(400)] {
+            let s = sanitize_file_name(&format!("{raw}.pdf"));
+            assert!(s.len() <= MAX_NAME_BYTES && s.ends_with(".pdf"), "{s}");
+        }
+        // Cutting must not turn a program into something that looks harmless.
+        let exe = defuse_risky(&sanitize_file_name(&format!("{}.exe", "a".repeat(400))));
+        assert!(exe.ends_with(".exe.download"));
+        let odd = sanitize_file_name(&format!("a.{}", "x".repeat(400)));
+        assert!(odd.len() <= MAX_NAME_BYTES);
+    }
+
+    #[test]
+    fn text_direction_tricks_are_removed() {
+        // Shown as "invoiceexe.pdf" with the override in place.
+        let s = sanitize_file_name("invoice\u{202e}fdp.exe");
+        assert_eq!(s, "invoicefdp.exe");
+        assert_eq!(
+            sanitize_file_name("a\u{200b}\u{2066}b\u{feff}.txt"),
+            "ab.txt"
+        );
+    }
+
+    #[test]
+    fn more_formats_that_run_or_mount_are_defused() {
+        for ext in [
+            "pif",
+            "vbe",
+            "wsh",
+            "msc",
+            "msp",
+            "scf",
+            "url",
+            "chm",
+            "iso",
+            "vhdx",
+            "msix",
+            "deb",
+            "rpm",
+            "run",
+            "py",
+            "ps1xml",
+            "settingcontent-ms",
+        ] {
+            let n = format!("x.{ext}");
+            assert_eq!(defuse_risky(&n), format!("{n}.download"));
+        }
     }
 }

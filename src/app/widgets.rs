@@ -102,11 +102,16 @@ pub(super) fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::
 }
 
 /// Color field: a rounded swatch; clicking opens preset colors and a full picker below them.
-/// Returns true when the color changed.
-pub(super) fn color_swatch(ui: &mut egui::Ui, color: &mut egui::Color32) -> bool {
+/// `label` names it for screen readers. Returns true when the color changed.
+pub(super) fn color_swatch(ui: &mut egui::Ui, color: &mut egui::Color32, label: &str) -> bool {
+    let hex = |c: egui::Color32| ntfy_desktop_native::config::to_hex([c.r(), c.g(), c.b()]);
     let (rect, resp) = ui.allocate_exact_size(theme::SWATCH_SIZE, egui::Sense::click());
+    let name = format!("{label}, {}", hex(*color));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
     let radius = egui::CornerRadius::same(theme::CONTROL_RADIUS);
-    let stroke = if resp.hovered() {
+    let stroke = if resp.has_focus() {
+        egui::Stroke::new(2.0, ui.visuals().strong_text_color())
+    } else if resp.hovered() {
         ui.visuals().widgets.hovered.fg_stroke
     } else {
         ui.visuals().widgets.inactive.bg_stroke
@@ -125,7 +130,10 @@ pub(super) fn color_swatch(ui: &mut egui::Ui, color: &mut egui::Color32) -> bool
                         egui::Sense::click(),
                     );
                     let selected = preset == *color;
-                    let s = if selected || swatch.hovered() {
+                    swatch.widget_info(|| {
+                        egui::WidgetInfo::selected(egui::Role::Button, true, selected, hex(preset))
+                    });
+                    let s = if selected || swatch.hovered() || swatch.has_focus() {
                         egui::Stroke::new(2.0, ui.visuals().strong_text_color())
                     } else {
                         egui::Stroke::NONE
