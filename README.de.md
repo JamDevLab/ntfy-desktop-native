@@ -48,8 +48,9 @@ Die Einstellungen haben vier Tabs:
 
 ## Datenschutz
 
-- Keine Werbung, kein Tracking, keine Analyse. Die App spricht nur mit den ntfy-Servern, die du einträgst.
-- Die einzige weitere Anfrage ist die optionale Update-Prüfung (Einstellungen → Allgemein, standardmäßig an): einmal am Tag fragt sie GitHub nach dem neuesten Release. Installierte Windows-Versionen können danach den signierten Installer laden (minisign-Signatur wird geprüft) und sich per Klick aktualisieren; andere Versionen zeigen nur einen Link.
+- Keine Werbung, kein Tracking, keine Analyse. Die App spricht mit den ntfy-Servern, die du einträgst.
+- Bilder und Anhänge einer Nachricht können auf anderen Servern liegen, die dann deine IP-Adresse sehen. Die App lädt sie, wenn du klickst, oder von selbst, wenn du „Bilder automatisch laden“ einschaltest (standardmäßig aus).
+- Die optionale Update-Prüfung (Einstellungen → Allgemein, standardmäßig an) fragt einmal am Tag GitHub nach dem neuesten Release. Installierte Windows-Versionen können danach den signierten Installer laden (minisign-Signatur wird geprüft) und sich per Klick aktualisieren; andere Versionen zeigen nur einen Link.
 - Einstellungen und Nachrichtenverlauf liegen in deinem Benutzerprofil (unter Linux nur für dich lesbar), Passwörter und Tokens im Passwort-Tresor des Systems.
 
 ## Schnellstart

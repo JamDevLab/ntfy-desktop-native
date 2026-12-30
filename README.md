@@ -15,6 +15,8 @@
 </div>
 
 A small tray app for [ntfy](https://ntfy.sh) on Windows and Linux. It subscribes to your topics on ntfy.sh or your own server, shows native desktop notifications and keeps a chat-style history. Written in Rust without a browser engine.
+
+<p align="center">
   <img src="docs/screenshots/en/messages-dark.png" width="260" alt="Message list, dark">
   <img src="docs/screenshots/en/messages-light.png" width="260" alt="Message list, light">
   <img src="docs/screenshots/en/settings.png" width="260" alt="Settings, Notifications tab">
@@ -46,8 +48,9 @@ Settings has four tabs:
 
 ## Privacy
 
-- No ads, no tracking, no analytics. The app only talks to the ntfy servers you configure.
-- The only other request is the optional update check (Settings → General, on by default): once a day it asks GitHub for the latest release. Installed Windows copies can then download the signed installer (minisign signature checked) and update on a click; other builds only show a link.
+- No ads, no tracking, no analytics. The app talks to the ntfy servers you configure.
+- Images and attachments in a message can be on other servers, which then see your IP address. The app loads them when you click, or on its own if you turn on "Load images automatically" (off by default).
+- The optional update check (Settings → General, on by default) asks GitHub for the latest release once a day. Installed Windows copies can then download the signed installer (minisign signature checked) and update on a click; other builds only show a link.
 - Settings and message history are stored in your user profile (owner-only permissions on Linux), passwords and tokens in the system credential store.
 
 ## Quick start
